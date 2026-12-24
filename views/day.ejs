@@ -1,6 +1,6 @@
 <%- include('partials/head', { title: monthName + ' ' + day + ', ' + year }) %>
 <p><a href="/?year=<%= year %>&month=<%= month %>">&larr; Back to <%= monthName %> <%= year %></a></p>
-<h1><%= monthName %> <%= day %>, <span class="year"><%= year %></span></h1>
+<h1><%= weekdayName %>, <%= monthName %> <%= day %>, <span class="year"><%= year %></span></h1>
 
 <% if (!entries.length) { %>
   <p class="muted">No entries on this day yet.</p>

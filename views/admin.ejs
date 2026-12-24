@@ -19,6 +19,45 @@
 </section>
 
 <section class="card">
+  <h2>Weekday names</h2>
+  <p class="muted">Weekdays run in one continuous cycle across all months. The seventh name is the highlighted rest day. All seven are required.</p>
+  <form method="post" action="/admin/weekdays">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="month-grid">
+      <% weekdayNames.forEach((name, i) => { %>
+        <div class="field">
+          <label class="field-label" for="weekday_<%= i + 1 %>">Weekday <%= i + 1 %></label>
+          <input type="text" id="weekday_<%= i + 1 %>" name="weekday_<%= i + 1 %>" value="<%= name %>" maxlength="60" required>
+        </div>
+      <% }) %>
+    </div>
+    <button class="btn primary" type="submit">Save weekday names</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Current date</h2>
+  <p class="muted">Shown as "Today" at the top of the calendar. The calendar opens on this month by default. This is set manually and does not follow the server's real clock.</p>
+  <form method="post" action="/admin/current-date" class="inline-form">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label>Year
+      <input type="number" name="year" value="<%= currentDate.year %>" required>
+    </label>
+    <label>Month
+      <select name="month">
+        <% monthNames.forEach((name, i) => { %>
+          <option value="<%= i + 1 %>" <%= (i + 1) === currentDate.month ? 'selected' : '' %>><%= name %></option>
+        <% }) %>
+      </select>
+    </label>
+    <label>Day
+      <input type="number" name="day" min="1" max="30" value="<%= currentDate.day %>" required>
+    </label>
+    <button class="btn primary" type="submit">Save current date</button>
+  </form>
+</section>
+
+<section class="card">
   <h2>Categories</h2>
   <p class="muted">Entries are color-coded by category. A category can only be deleted while it has no entries.</p>
   <table class="admin-table">

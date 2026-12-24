@@ -5,6 +5,8 @@
   <a class="btn mode <%= view === '3month' ? 'active' : '' %>" href="/?view=3month">3 month view</a>
 </nav>
 
+<p class="today-line">Today: <strong><%= todayWeekdayName %>, <%= todayMonthName %> <%= today.day %>, <%= today.year %></strong></p>
+
 <div class="cal-head">
   <a class="btn arrow" href="<%= prevUrl %>" title="Back" aria-label="Back">&larr;</a>
   <h1><%= heading %></h1>
@@ -31,9 +33,9 @@
 <% if (view === 'week') { %>
   <div class="calendar-scroll">
     <div class="weekdays">
-      <% for (let i = 1; i <= 7; i++) { %>
-        <div class="weekday <%= i === 7 ? 'seventh' : '' %>">Day <%= i %></div>
-      <% } %>
+      <% weekdayNames.forEach((name, i) => { %>
+        <div class="weekday <%= i === 6 ? 'seventh' : '' %>"><%= name %></div>
+      <% }) %>
     </div>
     <div class="grid week-grid">
       <% week.days.forEach((d) => { %>
@@ -49,7 +51,7 @@
   </div>
 <% } else { %>
   <% months.forEach((m, i) => { %>
-    <%- include('partials/month-grid', { m, current: view === '3month' && i === 1 }) %>
+    <%- include('partials/month-grid', { m, current: view === '3month' && i === 1, weekdayNames }) %>
   <% }) %>
 <% } %>
 

@@ -55,6 +55,9 @@ const userColumns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.na
 if (!userColumns.includes('password_plain')) {
   db.exec('ALTER TABLE users ADD COLUMN password_plain TEXT');
 }
+if (!userColumns.includes('last_view')) {
+  db.exec('ALTER TABLE users ADD COLUMN last_view TEXT');
+}
 
 // Migration for databases created before per-entry sharing existed.
 const entryColumns = db.prepare('PRAGMA table_info(entries)').all().map((c) => c.name);
@@ -63,6 +66,21 @@ if (!entryColumns.includes('editable_by_all')) {
 }
 
 const DEFAULT_MONTHS = [
+  'Monat des Neubeginns',
+  'Monat der Stille',
+  'Monat der Schneeschmelze',
+  'Monat des Erwachens',
+  'Monat der Blüten',
+  'Monat des Schaffens',
+  'Monat der Festivitäten',
+  'Monat der Goldenen Tage',
+  'Monat der Allmutter',
+  'Monat der Weinlese',
+  'Monat der Stürme',
+  'Monat der Heimkehr',
+];
+
+const LEGACY_DEFAULT_MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
@@ -88,8 +106,72 @@ function setMonthNames(names) {
   ).run('month_names', JSON.stringify(names));
 }
 
+const DEFAULT_WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+function getWeekdayNames() {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('weekday_names');
+  if (row) {
+    try {
+      const parsed = JSON.parse(row.value);
+      if (Array.isArray(parsed) && parsed.length === 7 && parsed.every((n) => typeof n === 'string')) {
+        return parsed;
+      }
+    } catch {
+      // fall through to defaults
+    }
+  }
+  return [...DEFAULT_WEEKDAYS];
+}
+
+function setWeekdayNames(names) {
+  db.prepare(
+    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+  ).run('weekday_names', JSON.stringify(names));
+}
+
 if (!db.prepare('SELECT value FROM settings WHERE key = ?').get('month_names')) {
   setMonthNames(DEFAULT_MONTHS);
+}
+
+if (!db.prepare('SELECT value FROM settings WHERE key = ?').get('weekday_names')) {
+  setWeekdayNames(DEFAULT_WEEKDAYS);
+}
+
+// Replace the original English default month names with the new defaults,
+// but only while they are untouched - custom month names are never overwritten.
+const storedMonthNames = db.prepare('SELECT value FROM settings WHERE key = ?').get('month_names');
+if (storedMonthNames && storedMonthNames.value === JSON.stringify(LEGACY_DEFAULT_MONTHS)) {
+  setMonthNames(DEFAULT_MONTHS);
+}
+
+const DEFAULT_CURRENT_DATE = { year: 499, month: 6, day: 1 };
+
+function getCurrentDate() {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('current_date');
+  if (row) {
+    try {
+      const parsed = JSON.parse(row.value);
+      if (
+        Number.isInteger(parsed.year) && Number.isInteger(parsed.month) && Number.isInteger(parsed.day) &&
+        parsed.month >= 1 && parsed.month <= 12 && parsed.day >= 1 && parsed.day <= 30
+      ) {
+        return { year: parsed.year, month: parsed.month, day: parsed.day };
+      }
+    } catch {
+      // fall through to default
+    }
+  }
+  return { ...DEFAULT_CURRENT_DATE };
+}
+
+function setCurrentDate(date) {
+  db.prepare(
+    'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+  ).run('current_date', JSON.stringify(date));
+}
+
+if (!db.prepare('SELECT value FROM settings WHERE key = ?').get('current_date')) {
+  setCurrentDate(DEFAULT_CURRENT_DATE);
 }
 
 const DEFAULT_CATEGORIES = [
@@ -117,4 +199,16 @@ if (db.prepare('SELECT COUNT(*) AS n FROM users').get().n === 0) {
   console.log(`Seeded initial admin account "${username}" (set ADMIN_USERNAME/ADMIN_PASSWORD before first run to change this).`);
 }
 
-module.exports = { db, getMonthNames, setMonthNames, DEFAULT_MONTHS, DEFAULT_CATEGORIES };
+module.exports = {
+  db,
+  getMonthNames,
+  setMonthNames,
+  getWeekdayNames,
+  setWeekdayNames,
+  getCurrentDate,
+  setCurrentDate,
+  DEFAULT_MONTHS,
+  DEFAULT_WEEKDAYS,
+  DEFAULT_CURRENT_DATE,
+  DEFAULT_CATEGORIES,
+};

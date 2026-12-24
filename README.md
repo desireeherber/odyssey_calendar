@@ -7,7 +7,10 @@ Beige, white, red and copper design. Admin account plus regular user accounts.
 ## Features
 
 - Three view modes on the main page: **current week** (7 days, arrows move ±1 week), **current month** (arrows move ±1 month) and **3 month view** (previous/current/next month stacked; arrows slide the window by exactly one month, so the middle month moves up, the lower month becomes the middle and a new next month appears).
-- Month grid: 30 days in 7-column weeks; every 7th day (7, 14, 21, 28) is visually highlighted; today is outlined. Weeks can cross month boundaries.
+- Month grid: 30 days in 7-column weeks. **Weekdays run in one continuous cycle across all months** (Monday to Sunday by default, editable in the admin panel): day 1 of a month simply continues the weekday sequence of the previous month, and the seventh weekday (Sunday) column is highlighted. Weeks can cross month boundaries.
+- Default month names are the twelve months of the year 499 DA (Monat des Neubeginns to Monat der Heimkehr); custom names are never overwritten by updates.
+- **Current date**: the admin panel sets the date shown as "Today" at the top of the calendar (default: year 499, month 6). The calendar opens on that month, and the day is outlined. It does not follow the server's real clock.
+- **View memory**: logged-in users automatically get the view (week / month / 3-month) they used last; anonymous visitors get the month view.
 - Editable month names (admin panel).
 - Multiple entries per day, each with a color-coded category, a rich-text **title** (shown in the calendar cell) and a rich-text **body** (shown on the day page).
 - Rich text: bold, italic, underline, strikethrough, bulleted/numbered lists, quotes, line breaks and tables. All HTML is sanitized server-side (allowlist), so script injection is stripped.

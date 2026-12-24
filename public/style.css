@@ -136,6 +136,13 @@ input[type="color"] { width: 48px; height: 36px; padding: 2px; border: 1px solid
 /* Calendar */
 
 .modes { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+
+.today-line {
+  text-align: center;
+  color: var(--copper-dark);
+  font-size: 15px;
+  margin: 0 0 10px;
+}
 .mode.active { background: var(--red); border-color: var(--red-dark); }
 .mode.active:hover { background: var(--red-dark); }
 

@@ -2,11 +2,12 @@
   <h2 class="month-title"><%= m.name %> <span class="year"><%= m.year %></span><% if (current) { %> <span class="current-badge">current</span><% } %></h2>
   <div class="calendar-scroll">
     <div class="weekdays">
-      <% for (let i = 1; i <= 7; i++) { %>
-        <div class="weekday <%= i === 7 ? 'seventh' : '' %>">Day <%= i %></div>
-      <% } %>
+      <% weekdayNames.forEach((name, i) => { %>
+        <div class="weekday <%= i === 6 ? 'seventh' : '' %>"><%= name %></div>
+      <% }) %>
     </div>
     <div class="grid">
+      <% for (let i = 0; i < m.leading; i++) { %><div class="cell filler"></div><% } %>
       <% m.days.forEach((d) => { %>
         <div class="cell <%= d.seventh ? 'seventh' : '' %> <%= d.isToday ? 'today' : '' %>">
           <a class="daynum" href="/day?year=<%= m.year %>&month=<%= m.month %>&day=<%= d.day %>"><%= d.day %></a>

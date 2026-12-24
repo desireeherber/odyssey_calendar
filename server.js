@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const express = require('express');
 const session = require('express-session');
 const bcrypt = require('bcryptjs');
-const { db, getMonthNames, setMonthNames } = require('./db');
+const { db, getMonthNames, setMonthNames, getWeekdayNames, setWeekdayNames, getCurrentDate, setCurrentDate } = require('./db');
 const { cleanHtml, plainText } = require('./sanitize');
 const createStore = require('./session-store');
 
@@ -122,13 +122,18 @@ function addMonths(date, n) {
   return { year, month: total - year * 12 + 1, day: date.day };
 }
 
+// Weekdays run in one continuous 7-day cycle across the whole calendar:
+// serial day 0 (year 0, month 1, day 1) is the first weekday (Monday), so the
+// weekday of any date is simply its serial day number modulo 7. Months no
+// longer restart the week - day 1 of a month continues the weekday sequence.
+function weekdayIndex(date) {
+  const serial = toSerial(date.year, date.month, date.day);
+  return ((serial % 7) + 7) % 7;
+}
+
+// "Today" is the admin-configured current date, not the server's real clock.
 function todayDate() {
-  const now = new Date();
-  return {
-    year: now.getFullYear(),
-    month: now.getMonth() + 1,
-    day: Math.min(now.getDate(), DAYS_PER_MONTH),
-  };
+  return getCurrentDate();
 }
 
 function urlFor(view, date) {
@@ -155,11 +160,12 @@ function buildMonth(year, month, monthNames, today) {
     if (!byDay.has(entry.day)) byDay.set(entry.day, []);
     byDay.get(entry.day).push(entry);
   }
+  const leading = weekdayIndex({ year, month, day: 1 });
   const days = [];
   for (let d = 1; d <= DAYS_PER_MONTH; d++) {
     days.push({
       day: d,
-      seventh: d % 7 === 0,
+      seventh: (leading + d - 1) % 7 === 6,
       isToday: d === today.day && month === today.month && year === today.year,
       entries: byDay.get(d) || [],
     });
@@ -169,7 +175,8 @@ function buildMonth(year, month, monthNames, today) {
     month,
     name: monthNames[month - 1],
     days,
-    fillers: (7 - (DAYS_PER_MONTH % 7)) % 7,
+    leading,
+    fillers: (7 - ((leading + DAYS_PER_MONTH) % 7)) % 7,
   };
 }
 
@@ -201,7 +208,17 @@ app.post('/logout', (req, res) => {
 // ---------- Calendar ----------
 
 app.get('/', (req, res) => {
-  const view = ['week', 'month', '3month'].includes(req.query.view) ? req.query.view : 'month';
+  const explicitView = ['week', 'month', '3month'].includes(req.query.view) ? req.query.view : null;
+  let view = explicitView;
+  if (!view && req.session.user) {
+    // Logged-in users get the view they used last (stored per user).
+    const row = db.prepare('SELECT last_view FROM users WHERE id = ?').get(req.session.user.id);
+    if (row && ['week', 'month', '3month'].includes(row.last_view)) view = row.last_view;
+  }
+  if (!view) view = 'month';
+  if (explicitView && req.session.user) {
+    db.prepare('UPDATE users SET last_view = ? WHERE id = ?').run(explicitView, req.session.user.id);
+  }
   const today = todayDate();
   let year = intIn(req.query.year, -1000000, 1000000);
   let month = intIn(req.query.month, 1, MONTHS_PER_YEAR);
@@ -211,6 +228,7 @@ app.get('/', (req, res) => {
   if (day === null) day = (year === today.year && month === today.month) ? today.day : 1;
   const anchor = { year, month, day };
   const monthNames = getMonthNames();
+  const weekdayNames = getWeekdayNames();
   const categories = db.prepare('SELECT * FROM categories ORDER BY name').all();
 
   let prevUrl;
@@ -220,7 +238,8 @@ app.get('/', (req, res) => {
   let months = [];
 
   if (view === 'week') {
-    const start = addDays(anchor, -((anchor.day - 1) % 7));
+    // Week starts on the first weekday (Monday) of the continuous cycle.
+    const start = addDays(anchor, -weekdayIndex(anchor));
     const end = addDays(start, 6);
     const entries = getEntriesBetween(
       toSerial(start.year, start.month, start.day),
@@ -289,6 +308,10 @@ app.get('/', (req, res) => {
     months,
     categories,
     monthNames,
+    weekdayNames,
+    today,
+    todayMonthName: monthNames[today.month - 1],
+    todayWeekdayName: weekdayNames[weekdayIndex(today)],
     jumpYear: year,
     jumpMonth: month,
   });
@@ -313,6 +336,7 @@ app.get('/day', (req, res) => {
     month,
     day,
     monthName: monthNames[month - 1],
+    weekdayName: getWeekdayNames()[weekdayIndex({ year, month, day })],
     entries,
     categories,
   });
@@ -407,7 +431,35 @@ app.get('/admin', requireAdmin, (req, res) => {
     FROM categories c LEFT JOIN entries e ON e.category_id = c.id
     GROUP BY c.id ORDER BY c.name
   `).all();
-  res.render('admin', { users, categories, monthNames: getMonthNames() });
+  res.render('admin', {
+    users,
+    categories,
+    monthNames: getMonthNames(),
+    weekdayNames: getWeekdayNames(),
+    currentDate: getCurrentDate(),
+  });
+});
+
+app.post('/admin/current-date', requireAdmin, (req, res) => {
+  const year = intIn(req.body.year, -1000000, 1000000);
+  const month = intIn(req.body.month, 1, MONTHS_PER_YEAR);
+  const day = intIn(req.body.day, 1, DAYS_PER_MONTH);
+  if (year === null || month === null || day === null) {
+    return res.status(400).send('Invalid current date: year must be a number, month 1-12 and day 1-30.');
+  }
+  setCurrentDate({ year, month, day });
+  res.redirect(`/admin?msg=${encodeURIComponent('Current date saved.')}`);
+});
+
+app.post('/admin/weekdays', requireAdmin, (req, res) => {
+  const names = [];
+  for (let i = 1; i <= 7; i++) {
+    const name = String(req.body[`weekday_${i}`] || '').trim();
+    if (!name) return res.status(400).send('All seven weekday names are required.');
+    names.push(name.slice(0, 60));
+  }
+  setWeekdayNames(names);
+  res.redirect(`/admin?msg=${encodeURIComponent('Weekday names saved.')}`);
 });
 
 app.post('/admin/months', requireAdmin, (req, res) => {
