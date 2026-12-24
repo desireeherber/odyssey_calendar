@@ -72,8 +72,11 @@ function parseDateQuery(query) {
   return { year, month };
 }
 
-function dayUrl(year, month, day) {
-  return `/day?year=${year}&month=${month}&day=${day}`;
+// After saving/deleting an entry, return to the calendar for that date.
+// Without an explicit view parameter, logged-in users land in the view they
+// used last (view memory), with the entry's month/week in focus.
+function calendarUrl(year, month, day) {
+  return `/?year=${year}&month=${month}&day=${day}`;
 }
 
 function loadEntry(id) {
@@ -371,7 +374,7 @@ app.post('/entries', requireAuth, (req, res) => {
   db.prepare(
     'INSERT INTO entries (user_id, category_id, year, month, day, title, body, editable_by_all) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
   ).run(req.session.user.id, data.categoryId, data.year, data.month, data.day, data.title, data.body, data.editableByAll);
-  res.redirect(dayUrl(data.year, data.month, data.day) + `&msg=${encodeURIComponent('Entry created.')}`);
+  res.redirect(calendarUrl(data.year, data.month, data.day) + `&msg=${encodeURIComponent('Entry created.')}`);
 });
 
 // JSON description of a single entry, used by the calendar popup.
@@ -427,7 +430,7 @@ app.post('/entries/:id/update', requireAuth, (req, res) => {
     `UPDATE entries SET category_id = ?, year = ?, month = ?, day = ?, title = ?, body = ?, editable_by_all = ?,
      updated_at = datetime('now') WHERE id = ?`
   ).run(data.categoryId, data.year, data.month, data.day, data.title, data.body, editableByAll, id);
-  res.redirect(dayUrl(data.year, data.month, data.day) + `&msg=${encodeURIComponent('Entry updated.')}`);
+  res.redirect(calendarUrl(data.year, data.month, data.day) + `&msg=${encodeURIComponent('Entry updated.')}`);
 });
 
 app.post('/entries/:id/delete', requireAuth, (req, res) => {
@@ -436,7 +439,7 @@ app.post('/entries/:id/delete', requireAuth, (req, res) => {
   if (!entry) return res.status(404).send('Entry not found.');
   if (!canDeleteEntry(req.session.user, entry)) return res.status(403).send('You can only delete your own entries.');
   db.prepare('DELETE FROM entries WHERE id = ?').run(id);
-  res.redirect(dayUrl(entry.year, entry.month, entry.day) + `&msg=${encodeURIComponent('Entry deleted.')}`);
+  res.redirect(calendarUrl(entry.year, entry.month, entry.day) + `&msg=${encodeURIComponent('Entry deleted.')}`);
 });
 
 // ---------- Admin ----------
