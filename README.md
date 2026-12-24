@@ -10,7 +10,7 @@ Beige, white, red and copper design. Admin account plus regular user accounts.
 - Editable month names (admin panel).
 - Multiple entries per day, each with a color-coded category, a rich-text **title** (shown in the calendar cell) and a rich-text **body** (shown on the day page).
 - Rich text: bold, italic, underline, strikethrough, bulleted/numbered lists, quotes, line breaks and tables. All HTML is sanitized server-side (allowlist), so script injection is stripped.
-- Accounts: seeded admin + admin-created users. Users manage their own entries; admins moderate everything, manage categories, month names and users.
+- Accounts: seeded admin (default username `dm`) + a **User Registry** in the admin panel where admins can see all usernames and passwords, and add, edit and delete users. Users manage their own entries; admins moderate everything, manage categories, month names and users. Note: passwords are stored in readable form so the registry can display them — anyone with admin or database access can read them.
 - Session login (SQLite-backed sessions), CSRF protection on all forms, bcrypt password hashing.
 
 ## Tech
@@ -26,9 +26,10 @@ npm start              # http://localhost:3000
 ```
 
 On first run (empty database) an admin account is seeded from `ADMIN_USERNAME` / `ADMIN_PASSWORD`
-(defaults: `admin` / `changeme` — **change this before deploying**). The admin account and the
-"General" category are only seeded when the database is empty; later changes to `.env` do not
-overwrite existing accounts.
+(default username: `dm`; default password: `changeme` — **set `ADMIN_PASSWORD` in `.env` on the
+server before first run**; the real password is deliberately not committed to this public repo).
+The admin account and the "General" category are only seeded when the database is empty; later
+changes to `.env` do not overwrite existing accounts.
 
 Configuration via environment variables (or `.env`):
 
