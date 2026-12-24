@@ -40,6 +40,7 @@
     <div class="grid week-grid">
       <% week.days.forEach((d) => { %>
         <div class="cell <%= d.seventh ? 'seventh' : '' %> <%= d.isToday ? 'today' : '' %>">
+          <% if (user) { %><a class="add-btn" href="/day?year=<%= d.date.year %>&month=<%= d.date.month %>&day=<%= d.date.day %>#add" title="Add entry">+</a><% } %>
           <div class="daynum-row">
             <a class="daynum" href="/day?year=<%= d.date.year %>&month=<%= d.date.month %>&day=<%= d.date.day %>"><%= d.date.day %></a>
             <% if (week.spansMonths) { %><span class="cellmonth"><%= d.monthName %></span><% } %>
@@ -62,4 +63,24 @@
     <% }) %>
   </div>
 <% } %>
+
+<div class="modal-overlay" id="entry-modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-label="Entry description">
+    <button type="button" class="modal-close" id="modal-close" aria-label="Close">&times;</button>
+    <header class="entry-head">
+      <span class="chip" id="modal-category"><span class="dot"></span><span id="modal-category-name"></span></span>
+      <span class="muted" id="modal-meta"></span>
+    </header>
+    <h2 class="entry-title" id="modal-title"></h2>
+    <div class="entry-body rich" id="modal-body"></div>
+    <div class="entry-actions" id="modal-actions" hidden>
+      <a class="btn small" id="modal-edit" href="#">Edit</a>
+      <form method="post" id="modal-delete-form" class="inline" onsubmit="return confirm('Delete this entry?')">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button type="submit" class="btn small danger">Delete</button>
+      </form>
+    </div>
+  </div>
+</div>
+<script src="/calendar.js"></script>
 <%- include('partials/foot') %>

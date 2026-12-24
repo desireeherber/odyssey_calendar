@@ -374,6 +374,27 @@ app.post('/entries', requireAuth, (req, res) => {
   res.redirect(dayUrl(data.year, data.month, data.day) + `&msg=${encodeURIComponent('Entry created.')}`);
 });
 
+// JSON description of a single entry, used by the calendar popup.
+// Readable by everyone; edit/delete flags depend on the viewing user.
+app.get('/entries/:id', (req, res) => {
+  const entry = loadEntry(intIn(req.params.id, 1, 1000000000) || -1);
+  if (!entry) return res.status(404).json({ error: 'Entry not found.' });
+  const user = req.session.user || null;
+  const monthNames = getMonthNames();
+  const weekdayNames = getWeekdayNames();
+  res.json({
+    id: entry.id,
+    title: entry.title,
+    body: entry.body,
+    category_name: entry.category_name,
+    category_color: entry.category_color,
+    author: entry.author,
+    date: `${weekdayNames[weekdayIndex(entry)]}, ${monthNames[entry.month - 1]} ${entry.day}, ${entry.year}`,
+    can_edit: user ? canEditEntry(user, entry) : false,
+    can_delete: user ? canDeleteEntry(user, entry) : false,
+  });
+});
+
 app.get('/entries/:id/edit', requireAuth, (req, res) => {
   const entry = loadEntry(intIn(req.params.id, 1, 1000000000) || -1);
   if (!entry) return res.status(404).send('Entry not found.');

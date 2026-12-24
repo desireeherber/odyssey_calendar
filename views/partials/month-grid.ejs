@@ -10,6 +10,7 @@
       <% for (let i = 0; i < m.leading; i++) { %><div class="cell filler"></div><% } %>
       <% m.days.forEach((d) => { %>
         <div class="cell <%= d.seventh ? 'seventh' : '' %> <%= d.isToday ? 'today' : '' %>">
+          <% if (user) { %><a class="add-btn" href="/day?year=<%= m.year %>&month=<%= m.month %>&day=<%= d.day %>#add" title="Add entry">+</a><% } %>
           <a class="daynum" href="/day?year=<%= m.year %>&month=<%= m.month %>&day=<%= d.day %>"><%= d.day %></a>
           <%- include('cell-entries', { entries: d.entries, date: { year: m.year, month: m.month, day: d.day } }) %>
         </div>

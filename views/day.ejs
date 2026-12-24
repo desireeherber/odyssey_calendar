@@ -37,7 +37,7 @@
   <p><a href="/login">Log in</a> to create new entries or edit existing ones.</p>
 </section>
 <% } else { %>
-<section class="card">
+<section class="card" id="add">
   <h2>Add an entry</h2>
   <% if (!categories.length) { %>
     <p class="error">No categories exist yet. An admin must create one in the admin panel first.</p>

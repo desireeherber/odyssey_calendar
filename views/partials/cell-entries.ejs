@@ -1,6 +1,6 @@
 <div class="entries">
   <% entries.slice(0, 4).forEach((e) => { %>
-    <a class="entry" href="/day?year=<%= date.year %>&month=<%= date.month %>&day=<%= date.day %>#entry-<%= e.id %>" style="--cat:<%= e.category_color %>" title="<%= e.category_name %>">
+    <a class="entry entry-link" href="/day?year=<%= date.year %>&month=<%= date.month %>&day=<%= date.day %>#entry-<%= e.id %>" data-entry-id="<%= e.id %>" style="--cat:<%= e.category_color %>" title="<%= e.category_name %>">
       <span class="dot"></span><span class="etitle"><%- e.title %></span>
     </a>
   <% }) %>
