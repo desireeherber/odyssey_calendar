@@ -22,7 +22,7 @@ Node.js (>= 18) + Express + EJS + SQLite (`better-sqlite3`). No build step, no f
 ```bash
 npm install
 cp .env.example .env   # set SESSION_SECRET and ADMIN_PASSWORD
-npm start              # http://localhost:3000
+npm start              # http://localhost:8472
 ```
 
 On first run (empty database) an admin account is seeded from `ADMIN_USERNAME` / `ADMIN_PASSWORD`
@@ -34,7 +34,7 @@ Configuration via environment variables (or `.env`):
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `PORT` | `3000` | HTTP port |
+| `PORT` | `8472` | HTTP port |
 | `SESSION_SECRET` | dev value | **Set to a long random string in production** |
 | `ADMIN_USERNAME` | `admin` | Seed admin username (first run only) |
 | `ADMIN_PASSWORD` | `changeme` | Seed admin password (first run only) |
@@ -62,10 +62,10 @@ Configuration via environment variables (or `.env`):
    ```
 
 3. **Open the firewall.** In the OCI console, add an ingress rule to the instance's security list
-   (e.g. TCP port `3000` from your IP range), and on the VM either open the port:
+   (e.g. TCP port `8472` from your IP range), and on the VM either open the port:
 
    ```bash
-   sudo ufw allow 3000/tcp
+   sudo ufw allow 8472/tcp
    ```
 
    or run behind nginx/Apache as a reverse proxy (recommended if you want HTTPS; then set
