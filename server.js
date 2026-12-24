@@ -9,7 +9,7 @@ const { cleanHtml, plainText } = require('./sanitize');
 const createStore = require('./session-store');
 
 const app = express();
-const PORT = Number(process.env.PORT || 3000);
+const PORT = Number(process.env.PORT || 8472);
 const DAYS_PER_MONTH = 30;
 const MONTHS_PER_YEAR = 12;
 
