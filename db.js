@@ -59,6 +59,11 @@ if (!userColumns.includes('last_view')) {
   db.exec('ALTER TABLE users ADD COLUMN last_view TEXT');
 }
 
+// Accounts created while empty passwords were stored as an empty hash can
+// now log in with an empty password: give them a real hash of the empty string.
+db.prepare('UPDATE users SET password_hash = ? WHERE password_hash = ?')
+  .run(bcrypt.hashSync('', 10), '');
+
 // Migration for databases created before per-entry sharing existed.
 const entryColumns = db.prepare('PRAGMA table_info(entries)').all().map((c) => c.name);
 if (!entryColumns.includes('editable_by_all')) {

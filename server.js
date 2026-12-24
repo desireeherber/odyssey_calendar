@@ -529,11 +529,16 @@ app.post('/admin/users', requireAdmin, (req, res) => {
   if (!/^[A-Za-z0-9_.-]{2,40}$/.test(username)) {
     return res.status(400).send('Username must be 2-40 characters: letters, numbers, dot, dash, underscore.');
   }
-  if (password.length < 6) return res.status(400).send('Password must be at least 6 characters.');
+  // Empty passwords are allowed: the empty string is hashed like any other
+  // password, so these users log in with an empty password (and only that).
+  if (password && password.length < 6) {
+    return res.status(400).send('Password must be at least 6 characters (or leave it empty for an empty password).');
+  }
   try {
     db.prepare('INSERT INTO users (username, password_hash, password_plain, is_admin) VALUES (?, ?, ?, ?)')
       .run(username, bcrypt.hashSync(password, 10), password, isAdmin);
-    res.redirect(`/admin?msg=${encodeURIComponent(`User "${username}" created.`)}`);
+    const note = password ? '' : ' (empty password)';
+    res.redirect(`/admin?msg=${encodeURIComponent(`User "${username}" created.${note}`)}`);
   } catch {
     res.status(400).send('A user with that name already exists.');
   }
