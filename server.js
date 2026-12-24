@@ -90,6 +90,81 @@ function canModify(user, entry) {
   return user.is_admin || entry.user_id === user.id;
 }
 
+// Custom calendar arithmetic: every year has 12 months of 30 days,
+// so a date maps to a serial day number and back without edge cases.
+function toSerial(year, month, day) {
+  return year * 360 + (month - 1) * 30 + (day - 1);
+}
+
+function fromSerial(serial) {
+  const year = Math.floor(serial / 360);
+  const rem = serial - year * 360;
+  const month = Math.floor(rem / 30) + 1;
+  const day = (rem % 30) + 1;
+  return { year, month, day };
+}
+
+function addDays(date, n) {
+  return fromSerial(toSerial(date.year, date.month, date.day) + n);
+}
+
+function addMonths(date, n) {
+  const total = date.year * 12 + (date.month - 1) + n;
+  const year = Math.floor(total / 12);
+  return { year, month: total - year * 12 + 1, day: date.day };
+}
+
+function todayDate() {
+  const now = new Date();
+  return {
+    year: now.getFullYear(),
+    month: now.getMonth() + 1,
+    day: Math.min(now.getDate(), DAYS_PER_MONTH),
+  };
+}
+
+function urlFor(view, date) {
+  return `/?view=${view}&year=${date.year}&month=${date.month}&day=${date.day}`;
+}
+
+function getEntriesBetween(startSerial, endSerial) {
+  return db.prepare(`
+    SELECT e.*, c.name AS category_name, c.color AS category_color, u.username AS author,
+      (e.year * 360 + (e.month - 1) * 30 + e.day) AS serial
+    FROM entries e
+    JOIN categories c ON c.id = e.category_id
+    JOIN users u ON u.id = e.user_id
+    WHERE (e.year * 360 + (e.month - 1) * 30 + e.day) BETWEEN ? AND ?
+    ORDER BY serial, e.id
+  `).all(startSerial, endSerial);
+}
+
+function buildMonth(year, month, monthNames, today) {
+  const start = toSerial(year, month, 1);
+  const entries = getEntriesBetween(start, start + DAYS_PER_MONTH - 1);
+  const byDay = new Map();
+  for (const entry of entries) {
+    if (!byDay.has(entry.day)) byDay.set(entry.day, []);
+    byDay.get(entry.day).push(entry);
+  }
+  const days = [];
+  for (let d = 1; d <= DAYS_PER_MONTH; d++) {
+    days.push({
+      day: d,
+      seventh: d % 7 === 0,
+      isToday: d === today.day && month === today.month && year === today.year,
+      entries: byDay.get(d) || [],
+    });
+  }
+  return {
+    year,
+    month,
+    name: monthNames[month - 1],
+    days,
+    fillers: (7 - (DAYS_PER_MONTH % 7)) % 7,
+  };
+}
+
 // ---------- Auth ----------
 
 app.get('/login', (req, res) => {
@@ -118,45 +193,96 @@ app.post('/logout', (req, res) => {
 // ---------- Calendar ----------
 
 app.get('/', requireAuth, (req, res) => {
-  const { year, month } = parseDateQuery(req.query);
+  const view = ['week', 'month', '3month'].includes(req.query.view) ? req.query.view : 'month';
+  const today = todayDate();
+  let year = intIn(req.query.year, -1000000, 1000000);
+  let month = intIn(req.query.month, 1, MONTHS_PER_YEAR);
+  let day = intIn(req.query.day, 1, DAYS_PER_MONTH);
+  if (year === null) year = today.year;
+  if (month === null) month = today.month;
+  if (day === null) day = (year === today.year && month === today.month) ? today.day : 1;
+  const anchor = { year, month, day };
   const monthNames = getMonthNames();
-  const entries = db.prepare(`
-    SELECT e.*, c.name AS category_name, c.color AS category_color, u.username AS author
-    FROM entries e
-    JOIN categories c ON c.id = e.category_id
-    JOIN users u ON u.id = e.user_id
-    WHERE e.year = ? AND e.month = ?
-    ORDER BY e.day, e.id
-  `).all(year, month);
-
-  const byDay = new Map();
-  for (const entry of entries) {
-    if (!byDay.has(entry.day)) byDay.set(entry.day, []);
-    byDay.get(entry.day).push(entry);
-  }
-
-  const days = [];
-  for (let d = 1; d <= DAYS_PER_MONTH; d++) {
-    days.push({ day: d, seventh: d % 7 === 0, entries: byDay.get(d) || [] });
-  }
-
-  const now = new Date();
-  const today = { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
-  const prev = month === 1 ? { year: year - 1, month: MONTHS_PER_YEAR } : { year, month: month - 1 };
-  const next = month === MONTHS_PER_YEAR ? { year: year + 1, month: 1 } : { year, month: month + 1 };
   const categories = db.prepare('SELECT * FROM categories ORDER BY name').all();
 
+  let prevUrl;
+  let nextUrl;
+  let heading;
+  let week = null;
+  let months = [];
+
+  if (view === 'week') {
+    const start = addDays(anchor, -((anchor.day - 1) % 7));
+    const end = addDays(start, 6);
+    const entries = getEntriesBetween(
+      toSerial(start.year, start.month, start.day),
+      toSerial(end.year, end.month, end.day)
+    );
+    const bySerial = new Map();
+    for (const entry of entries) {
+      if (!bySerial.has(entry.serial)) bySerial.set(entry.serial, []);
+      bySerial.get(entry.serial).push(entry);
+    }
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      const date = addDays(start, i);
+      const serial = toSerial(date.year, date.month, date.day);
+      days.push({
+        date,
+        monthName: monthNames[date.month - 1],
+        seventh: i === 6,
+        isToday: date.year === today.year && date.month === today.month && date.day === today.day,
+        entries: bySerial.get(serial) || [],
+      });
+    }
+    const spansMonths = start.month !== end.month || start.year !== end.year;
+    week = { days, spansMonths };
+    const startName = monthNames[start.month - 1];
+    const endName = monthNames[end.month - 1];
+    if (!spansMonths) {
+      heading = `${startName} ${start.day}–${end.day}, ${start.year}`;
+    } else if (start.year === end.year) {
+      heading = `${startName} ${start.day} – ${endName} ${end.day}, ${end.year}`;
+    } else {
+      heading = `${startName} ${start.day}, ${start.year} – ${endName} ${end.day}, ${end.year}`;
+    }
+    prevUrl = urlFor('week', addDays(start, -7));
+    nextUrl = urlFor('week', addDays(start, 7));
+  } else if (view === 'month') {
+    months = [buildMonth(year, month, monthNames, today)];
+    heading = `${monthNames[month - 1]} ${year}`;
+    prevUrl = urlFor('month', addMonths(anchor, -1));
+    nextUrl = urlFor('month', addMonths(anchor, 1));
+  } else {
+    const prevMonth = addMonths(anchor, -1);
+    const nextMonth = addMonths(anchor, 1);
+    months = [
+      buildMonth(prevMonth.year, prevMonth.month, monthNames, today),
+      buildMonth(year, month, monthNames, today),
+      buildMonth(nextMonth.year, nextMonth.month, monthNames, today),
+    ];
+    const first = months[0];
+    const last = months[2];
+    heading = first.year === last.year
+      ? `${first.name} – ${last.name} ${last.year}`
+      : `${first.name} ${first.year} – ${last.name} ${last.year}`;
+    // The window slides by exactly one month: the middle month becomes the
+    // upper one, the lower one becomes the middle, and a new next month appears.
+    prevUrl = urlFor('3month', prevMonth);
+    nextUrl = urlFor('3month', nextMonth);
+  }
+
   res.render('calendar', {
-    year,
-    month,
-    monthName: monthNames[month - 1],
-    monthNames,
-    days,
-    fillers: (7 - (DAYS_PER_MONTH % 7)) % 7,
+    view,
+    heading,
+    prevUrl,
+    nextUrl,
+    week,
+    months,
     categories,
-    prev,
-    next,
-    today,
+    monthNames,
+    jumpYear: year,
+    jumpMonth: month,
   });
 });
 

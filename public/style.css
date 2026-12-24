@@ -135,6 +135,10 @@ input[type="color"] { width: 48px; height: 36px; padding: 2px; border: 1px solid
 
 /* Calendar */
 
+.modes { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.mode.active { background: var(--red); border-color: var(--red-dark); }
+.mode.active:hover { background: var(--red-dark); }
+
 .cal-head {
   display: flex;
   align-items: center;
@@ -143,6 +147,27 @@ input[type="color"] { width: 48px; height: 36px; padding: 2px; border: 1px solid
   flex-wrap: wrap;
 }
 .cal-head h1 { margin: 8px 0; text-align: center; flex: 1; }
+.btn.arrow { font-size: 20px; padding: 4px 18px; line-height: 1.4; }
+
+.month-block { margin-bottom: 30px; }
+.month-title {
+  border-bottom: 2px solid var(--copper);
+  padding-bottom: 6px;
+  margin-bottom: 10px;
+}
+.current-badge {
+  font-size: 12px;
+  font-family: Georgia, 'Times New Roman', serif;
+  background: var(--copper-light);
+  color: var(--copper-dark);
+  border: 1px solid var(--copper);
+  border-radius: 10px;
+  padding: 2px 10px;
+  vertical-align: middle;
+}
+.week-grid .cell { min-height: 150px; }
+.daynum-row { display: flex; align-items: center; gap: 6px; }
+.cellmonth { font-size: 12px; color: var(--muted); }
 
 .jump {
   display: flex;
