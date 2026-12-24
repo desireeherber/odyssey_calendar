@@ -6,7 +6,8 @@ Beige, white, red and copper design. Admin account plus regular user accounts.
 
 ## Features
 
-- Month grid: 30 days in 7-column weeks; every 7th day (7, 14, 21, 28) is visually highlighted; today is outlined.
+- Three view modes on the main page: **current week** (7 days, arrows move ±1 week), **current month** (arrows move ±1 month) and **3 month view** (previous/current/next month stacked; arrows slide the window by exactly one month, so the middle month moves up, the lower month becomes the middle and a new next month appears).
+- Month grid: 30 days in 7-column weeks; every 7th day (7, 14, 21, 28) is visually highlighted; today is outlined. Weeks can cross month boundaries.
 - Editable month names (admin panel).
 - Multiple entries per day, each with a color-coded category, a rich-text **title** (shown in the calendar cell) and a rich-text **body** (shown on the day page).
 - Rich text: bold, italic, underline, strikethrough, bulleted/numbered lists, quotes, line breaks and tables. All HTML is sanitized server-side (allowlist), so script injection is stripped.

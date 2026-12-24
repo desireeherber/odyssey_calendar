@@ -1,49 +1,57 @@
-<%- include('partials/head', { title: monthName + ' ' + year }) %>
+<%- include('partials/head', { title: heading }) %>
+<nav class="modes" aria-label="View mode">
+  <a class="btn mode <%= view === 'week' ? 'active' : '' %>" href="/?view=week">Current week</a>
+  <a class="btn mode <%= view === 'month' ? 'active' : '' %>" href="/?view=month">Current month</a>
+  <a class="btn mode <%= view === '3month' ? 'active' : '' %>" href="/?view=3month">3 month view</a>
+</nav>
+
 <div class="cal-head">
-  <a class="btn" href="/?year=<%= prev.year %>&month=<%= prev.month %>">&larr; Previous</a>
-  <h1><%= monthName %> <span class="year"><%= year %></span></h1>
-  <a class="btn" href="/?year=<%= next.year %>&month=<%= next.month %>">Next &rarr;</a>
+  <a class="btn arrow" href="<%= prevUrl %>" title="Back" aria-label="Back">&larr;</a>
+  <h1><%= heading %></h1>
+  <a class="btn arrow" href="<%= nextUrl %>" title="Forward" aria-label="Forward">&rarr;</a>
 </div>
 
-<form class="jump" method="get" action="/">
-  <label>Month
-    <select name="month">
-      <% monthNames.forEach((name, i) => { %>
-        <option value="<%= i + 1 %>" <%= (i + 1) === month ? 'selected' : '' %>><%= name %></option>
-      <% }) %>
-    </select>
-  </label>
-  <label>Year
-    <input type="number" name="year" value="<%= year %>" required>
-  </label>
-  <button class="btn" type="submit">Go</button>
-</form>
+<% if (view !== 'week') { %>
+  <form class="jump" method="get" action="/">
+    <input type="hidden" name="view" value="<%= view %>">
+    <label>Month
+      <select name="month">
+        <% monthNames.forEach((name, i) => { %>
+          <option value="<%= i + 1 %>" <%= (i + 1) === jumpMonth ? 'selected' : '' %>><%= name %></option>
+        <% }) %>
+      </select>
+    </label>
+    <label>Year
+      <input type="number" name="year" value="<%= jumpYear %>" required>
+    </label>
+    <button class="btn" type="submit">Go</button>
+  </form>
+<% } %>
 
-<div class="calendar-scroll">
-  <div class="weekdays">
-    <% for (let i = 1; i <= 7; i++) { %>
-      <div class="weekday <%= i === 7 ? 'seventh' : '' %>">Day <%= i %></div>
-    <% } %>
-  </div>
-  <div class="grid">
-    <% days.forEach((d) => { %>
-      <div class="cell <%= d.seventh ? 'seventh' : '' %> <%= (d.day === today.day && month === today.month && year === today.year) ? 'today' : '' %>">
-        <a class="daynum" href="/day?year=<%= year %>&month=<%= month %>&day=<%= d.day %>"><%= d.day %></a>
-        <div class="entries">
-          <% d.entries.slice(0, 4).forEach((e) => { %>
-            <a class="entry" href="/day?year=<%= year %>&month=<%= month %>&day=<%= d.day %>#entry-<%= e.id %>" style="--cat:<%= e.category_color %>" title="<%= e.category_name %>">
-              <span class="dot"></span><span class="etitle"><%- e.title %></span>
-            </a>
-          <% }) %>
-          <% if (d.entries.length > 4) { %>
-            <a class="more" href="/day?year=<%= year %>&month=<%= month %>&day=<%= d.day %>">+<%= d.entries.length - 4 %> more</a>
-          <% } %>
+<% if (view === 'week') { %>
+  <div class="calendar-scroll">
+    <div class="weekdays">
+      <% for (let i = 1; i <= 7; i++) { %>
+        <div class="weekday <%= i === 7 ? 'seventh' : '' %>">Day <%= i %></div>
+      <% } %>
+    </div>
+    <div class="grid week-grid">
+      <% week.days.forEach((d) => { %>
+        <div class="cell <%= d.seventh ? 'seventh' : '' %> <%= d.isToday ? 'today' : '' %>">
+          <div class="daynum-row">
+            <a class="daynum" href="/day?year=<%= d.date.year %>&month=<%= d.date.month %>&day=<%= d.date.day %>"><%= d.date.day %></a>
+            <% if (week.spansMonths) { %><span class="cellmonth"><%= d.monthName %></span><% } %>
+          </div>
+          <%- include('partials/cell-entries', { entries: d.entries, date: d.date }) %>
         </div>
-      </div>
-    <% }) %>
-    <% for (let i = 0; i < fillers; i++) { %><div class="cell filler"></div><% } %>
+      <% }) %>
+    </div>
   </div>
-</div>
+<% } else { %>
+  <% months.forEach((m, i) => { %>
+    <%- include('partials/month-grid', { m, current: view === '3month' && i === 1 }) %>
+  <% }) %>
+<% } %>
 
 <% if (categories.length) { %>
   <div class="legend">
