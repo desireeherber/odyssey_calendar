@@ -17,6 +17,13 @@
     </div>
     <%- include('partials/editor', { field: 'title', label: 'Title (shown in the calendar)', value: entry.title }) %>
     <%- include('partials/editor', { field: 'body', label: 'Text (shown when the day is selected)', value: entry.body }) %>
+    <% if (canChangeSharing) { %>
+      <div class="field">
+        <label class="checkbox"><input type="checkbox" name="editable_by_all" <%= entry.editable_by_all ? 'checked' : '' %>> Allow all users to edit this entry</label>
+      </div>
+    <% } else { %>
+      <p class="muted">This entry is shared for editing. Only the creator or an admin can change that setting.</p>
+    <% } %>
     <button class="btn primary" type="submit">Save changes</button>
   </form>
 </section>

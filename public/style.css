@@ -378,6 +378,16 @@ input[type="color"] { width: 48px; height: 36px; padding: 2px; border: 1px solid
 .actions { white-space: nowrap; }
 .actions .btn { margin-right: 4px; }
 
+.shared-badge {
+  font-size: 11px;
+  background: var(--beige);
+  color: var(--copper-dark);
+  border: 1px solid var(--beige-dark);
+  border-radius: 10px;
+  padding: 1px 8px;
+  vertical-align: middle;
+}
+
 @media (max-width: 640px) {
   .container { padding: 12px; }
   .cal-head h1 { font-size: 22px; }
