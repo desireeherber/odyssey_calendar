@@ -17,6 +17,8 @@
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <button type="submit" class="linklike">Log out</button>
       </form>
+    <% } else { %>
+      <a href="/login">Log in</a>
     <% } %>
   </nav>
 </header>

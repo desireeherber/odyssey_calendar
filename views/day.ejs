@@ -15,9 +15,9 @@
     </header>
     <h2 class="entry-title"><%- e.title %></h2>
     <div class="entry-body rich"><%- e.body %></div>
-    <% const isOwner = e.user_id === user.id; %>
-    <% const mayEdit = user.is_admin || isOwner || e.editable_by_all; %>
-    <% const mayDelete = user.is_admin || isOwner; %>
+    <% const isOwner = user && e.user_id === user.id; %>
+    <% const mayEdit = user && (user.is_admin || isOwner || e.editable_by_all); %>
+    <% const mayDelete = user && (user.is_admin || isOwner); %>
     <% if (mayEdit || mayDelete) { %>
       <div class="entry-actions">
         <% if (mayEdit) { %><a class="btn small" href="/entries/<%= e.id %>/edit">Edit</a><% } %>
@@ -32,6 +32,11 @@
   </article>
 <% }) %>
 
+<% if (!user) { %>
+<section class="card">
+  <p><a href="/login">Log in</a> to create new entries or edit existing ones.</p>
+</section>
+<% } else { %>
 <section class="card">
   <h2>Add an entry</h2>
   <% if (!categories.length) { %>
@@ -59,4 +64,5 @@
     </form>
   <% } %>
 </section>
+<% } %>
 <%- include('partials/foot') %>

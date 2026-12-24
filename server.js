@@ -200,7 +200,7 @@ app.post('/logout', (req, res) => {
 
 // ---------- Calendar ----------
 
-app.get('/', requireAuth, (req, res) => {
+app.get('/', (req, res) => {
   const view = ['week', 'month', '3month'].includes(req.query.view) ? req.query.view : 'month';
   const today = todayDate();
   let year = intIn(req.query.year, -1000000, 1000000);
@@ -294,7 +294,7 @@ app.get('/', requireAuth, (req, res) => {
   });
 });
 
-app.get('/day', requireAuth, (req, res) => {
+app.get('/day', (req, res) => {
   const { year, month } = parseDateQuery(req.query);
   const day = intIn(req.query.day, 1, DAYS_PER_MONTH);
   if (day === null) return res.redirect(`/?year=${year}&month=${month}`);

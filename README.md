@@ -13,6 +13,7 @@ Beige, white, red and copper design. Admin account plus regular user accounts.
 - Rich text: bold, italic, underline, strikethrough, bulleted/numbered lists, quotes, line breaks and tables. All HTML is sanitized server-side (allowlist), so script injection is stripped.
 - Accounts: seeded admin (default username `dm`) + a **User Registry** in the admin panel where admins can see all usernames and passwords, and add, edit and delete users. Users manage their own entries; admins moderate everything, manage categories, month names and users. Note: passwords are stored in readable form so the registry can display them — anyone with admin or database access can read them.
 - Per-entry sharing: a checkbox on the entry form marks an entry as **editable by all users**. Users can always edit and delete their own entries; shared entries can be edited by everyone, but only the creator or an admin can change the sharing flag or delete the entry.
+- The calendar is **publicly readable**: everyone can view the month/week/3-month views and all entries without logging in. Login is required only for creating entries, editing/deleting (subject to the sharing rules) and the admin panel.
 - Session login (SQLite-backed sessions), CSRF protection on all forms, bcrypt password hashing.
 
 ## Tech
