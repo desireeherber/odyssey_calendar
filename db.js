@@ -76,8 +76,18 @@ if (!db.prepare('SELECT value FROM settings WHERE key = ?').get('month_names')) 
   setMonthNames(DEFAULT_MONTHS);
 }
 
+const DEFAULT_CATEGORIES = [
+  ['Story Event', '#40e0d0'],     // turquoise blue
+  ['Setting Event', '#191970'],   // dark blue
+  ['Session Event', '#228b22'],   // green
+  ['Character Event', '#a63328'], // red
+];
+
 if (db.prepare('SELECT COUNT(*) AS n FROM categories').get().n === 0) {
-  db.prepare('INSERT INTO categories (name, color) VALUES (?, ?)').run('General', '#b87333');
+  const insertCategory = db.prepare('INSERT INTO categories (name, color) VALUES (?, ?)');
+  db.transaction(() => {
+    for (const [name, color] of DEFAULT_CATEGORIES) insertCategory.run(name, color);
+  })();
 }
 
 if (db.prepare('SELECT COUNT(*) AS n FROM users').get().n === 0) {
@@ -88,4 +98,4 @@ if (db.prepare('SELECT COUNT(*) AS n FROM users').get().n === 0) {
   console.log(`Seeded initial admin account "${username}" (set ADMIN_USERNAME/ADMIN_PASSWORD before first run to change this).`);
 }
 
-module.exports = { db, getMonthNames, setMonthNames, DEFAULT_MONTHS };
+module.exports = { db, getMonthNames, setMonthNames, DEFAULT_MONTHS, DEFAULT_CATEGORIES };
