@@ -86,7 +86,15 @@ function loadEntry(id) {
   `).get(id);
 }
 
-function canModify(user, entry) {
+function canEditEntry(user, entry) {
+  return user.is_admin || entry.user_id === user.id || !!entry.editable_by_all;
+}
+
+function canDeleteEntry(user, entry) {
+  return user.is_admin || entry.user_id === user.id;
+}
+
+function canChangeSharing(user, entry) {
   return user.is_admin || entry.user_id === user.id;
 }
 
@@ -196,38 +204,58 @@ function readEntryForm(body) {
   const title = cleanHtml(body.title);
   const text = cleanHtml(body.body);
   if (!plainText(title)) return null;
-  return { year, month, day, categoryId: category.id, title, body: text };
+  return {
+    year,
+    month,
+    day,
+    categoryId: category.id,
+    title,
+    body: text,
+    editableByAll: body.editable_by_all === 'on' ? 1 : 0,
+  };
 }
 
 app.post('/entries', requireAuth, (req, res) => {
   const data = readEntryForm(req.body);
   if (!data) return res.status(400).send('Invalid entry: date, category and a non-empty title are required.');
   db.prepare(
-    'INSERT INTO entries (user_id, category_id, year, month, day, title, body) VALUES (?, ?, ?, ?, ?, ?, ?)'
-  ).run(req.session.user.id, data.categoryId, data.year, data.month, data.day, data.title, data.body);
+    'INSERT INTO entries (user_id, category_id, year, month, day, title, body, editable_by_all) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(req.session.user.id, data.categoryId, data.year, data.month, data.day, data.title, data.body, data.editableByAll);
   res.redirect(dayUrl(data.year, data.month, data.day) + `&msg=${encodeURIComponent('Entry created.')}`);
 });
 
 app.get('/entries/:id/edit', requireAuth, (req, res) => {
   const entry = loadEntry(intIn(req.params.id, 1, 1000000000) || -1);
   if (!entry) return res.status(404).send('Entry not found.');
-  if (!canModify(req.session.user, entry)) return res.status(403).send('You can only edit your own entries.');
+  if (!canEditEntry(req.session.user, entry)) {
+    return res.status(403).send('You can only edit your own entries or entries shared for editing.');
+  }
   const categories = db.prepare('SELECT * FROM categories ORDER BY name').all();
   const monthNames = getMonthNames();
-  res.render('entry-edit', { entry, categories, monthName: monthNames[entry.month - 1] });
+  res.render('entry-edit', {
+    entry,
+    categories,
+    monthName: monthNames[entry.month - 1],
+    canChangeSharing: canChangeSharing(req.session.user, entry),
+  });
 });
 
 app.post('/entries/:id/update', requireAuth, (req, res) => {
   const id = intIn(req.params.id, 1, 1000000000) || -1;
   const entry = loadEntry(id);
   if (!entry) return res.status(404).send('Entry not found.');
-  if (!canModify(req.session.user, entry)) return res.status(403).send('You can only edit your own entries.');
+  if (!canEditEntry(req.session.user, entry)) {
+    return res.status(403).send('You can only edit your own entries or entries shared for editing.');
+  }
   const data = readEntryForm(req.body);
   if (!data) return res.status(400).send('Invalid entry: date, category and a non-empty title are required.');
+  // Only the creator and admins may change the sharing flag; other editors
+  // keep the existing value even if they submit a different one.
+  const editableByAll = canChangeSharing(req.session.user, entry) ? data.editableByAll : entry.editable_by_all;
   db.prepare(
-    `UPDATE entries SET category_id = ?, year = ?, month = ?, day = ?, title = ?, body = ?,
+    `UPDATE entries SET category_id = ?, year = ?, month = ?, day = ?, title = ?, body = ?, editable_by_all = ?,
      updated_at = datetime('now') WHERE id = ?`
-  ).run(data.categoryId, data.year, data.month, data.day, data.title, data.body, id);
+  ).run(data.categoryId, data.year, data.month, data.day, data.title, data.body, editableByAll, id);
   res.redirect(dayUrl(data.year, data.month, data.day) + `&msg=${encodeURIComponent('Entry updated.')}`);
 });
 
@@ -235,7 +263,7 @@ app.post('/entries/:id/delete', requireAuth, (req, res) => {
   const id = intIn(req.params.id, 1, 1000000000) || -1;
   const entry = loadEntry(id);
   if (!entry) return res.status(404).send('Entry not found.');
-  if (!canModify(req.session.user, entry)) return res.status(403).send('You can only delete your own entries.');
+  if (!canDeleteEntry(req.session.user, entry)) return res.status(403).send('You can only delete your own entries.');
   db.prepare('DELETE FROM entries WHERE id = ?').run(id);
   res.redirect(dayUrl(entry.year, entry.month, entry.day) + `&msg=${encodeURIComponent('Entry deleted.')}`);
 });

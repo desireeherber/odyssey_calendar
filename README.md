@@ -11,6 +11,7 @@ Beige, white, red and copper design. Admin account plus regular user accounts.
 - Multiple entries per day, each with a color-coded category, a rich-text **title** (shown in the calendar cell) and a rich-text **body** (shown on the day page).
 - Rich text: bold, italic, underline, strikethrough, bulleted/numbered lists, quotes, line breaks and tables. All HTML is sanitized server-side (allowlist), so script injection is stripped.
 - Accounts: seeded admin + admin-created users. Users manage their own entries; admins moderate everything, manage categories, month names and users.
+- Per-entry sharing: a checkbox on the entry form marks an entry as **editable by all users**. Users can always edit and delete their own entries; shared entries can be edited by everyone, but only the creator or an admin can change the sharing flag or delete the entry.
 - Session login (SQLite-backed sessions), CSRF protection on all forms, bcrypt password hashing.
 
 ## Tech
