@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   username TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
+  password_plain TEXT,
   is_admin INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -45,6 +46,14 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_entries_date ON entries (year, month, day);
 `);
+
+// Migration for databases created before the User Registry stored readable
+// passwords: add the column if it is missing. Existing rows keep NULL, which
+// the registry displays as "—" until the password is next set.
+const userColumns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+if (!userColumns.includes('password_plain')) {
+  db.exec('ALTER TABLE users ADD COLUMN password_plain TEXT');
+}
 
 const DEFAULT_MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -94,10 +103,10 @@ if (db.prepare('SELECT COUNT(*) AS n FROM categories').get().n === 0) {
 }
 
 if (db.prepare('SELECT COUNT(*) AS n FROM users').get().n === 0) {
-  const username = process.env.ADMIN_USERNAME || 'admin';
+  const username = process.env.ADMIN_USERNAME || 'dm';
   const password = process.env.ADMIN_PASSWORD || 'changeme';
-  db.prepare('INSERT INTO users (username, password_hash, is_admin) VALUES (?, ?, 1)')
-    .run(username, bcrypt.hashSync(password, 10));
+  db.prepare('INSERT INTO users (username, password_hash, password_plain, is_admin) VALUES (?, ?, ?, 1)')
+    .run(username, bcrypt.hashSync(password, 10), password);
   console.log(`Seeded initial admin account "${username}" (set ADMIN_USERNAME/ADMIN_PASSWORD before first run to change this).`);
 }
 
