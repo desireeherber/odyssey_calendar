@@ -68,7 +68,8 @@
           <td><span class="swatch" style="background:<%= c.color %>"></span> <code><%= c.color %></code></td>
           <td><%= c.name %></td>
           <td><%= c.entry_count %></td>
-          <td>
+          <td class="actions">
+            <a class="btn small" href="/admin/categories/<%= c.id %>/edit">Edit</a>
             <form method="post" action="/admin/categories/<%= c.id %>/delete" class="inline" onsubmit="return confirm('Delete category <%= c.name %>?')">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
               <button type="submit" class="btn small danger">Delete</button>
@@ -78,10 +79,17 @@
       <% }) %>
     </tbody>
   </table>
-  <form method="post" action="/admin/categories" class="inline-form">
+  <h3>Add a new entry type</h3>
+  <form method="post" action="/admin/categories">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <input type="text" name="name" placeholder="New category name" maxlength="60" required>
-    <input type="color" name="color" value="#b87333" title="Category color" required>
+    <div class="field">
+      <label class="field-label" for="new-category-name">Name</label>
+      <input type="text" id="new-category-name" name="name" placeholder="New category name" maxlength="60" required>
+    </div>
+    <div class="field">
+      <label class="field-label">Color</label>
+      <%- include('partials/colorpicker', { field: 'color', value: '#b87333' }) %>
+    </div>
     <button class="btn primary" type="submit">Add category</button>
   </form>
 </section>
@@ -120,4 +128,5 @@
     <button class="btn primary" type="submit">Add user</button>
   </form>
 </section>
+<script src="/colorpicker.js"></script>
 <%- include('partials/foot') %>

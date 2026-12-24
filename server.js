@@ -510,6 +510,29 @@ app.post('/admin/categories', requireAdmin, (req, res) => {
   }
 });
 
+app.get('/admin/categories/:id/edit', requireAdmin, (req, res) => {
+  const id = intIn(req.params.id, 1, 1000000000) || -1;
+  const category = db.prepare('SELECT * FROM categories WHERE id = ?').get(id);
+  if (!category) return res.status(404).send('Category not found.');
+  res.render('category-edit', { category });
+});
+
+app.post('/admin/categories/:id/update', requireAdmin, (req, res) => {
+  const id = intIn(req.params.id, 1, 1000000000) || -1;
+  const category = db.prepare('SELECT * FROM categories WHERE id = ?').get(id);
+  if (!category) return res.status(404).send('Category not found.');
+  const name = String(req.body.name || '').trim().slice(0, 60);
+  const color = String(req.body.color || '');
+  if (!name) return res.status(400).send('Category name is required.');
+  if (!/^#[0-9a-fA-F]{6}$/.test(color)) return res.status(400).send('Color must be a hex value like #b87333.');
+  try {
+    db.prepare('UPDATE categories SET name = ?, color = ? WHERE id = ?').run(name, color, id);
+    res.redirect(`/admin?msg=${encodeURIComponent(`Category "${name}" updated.`)}`);
+  } catch {
+    res.status(400).send('A category with that name already exists.');
+  }
+});
+
 app.post('/admin/categories/:id/delete', requireAdmin, (req, res) => {
   const id = intIn(req.params.id, 1, 1000000000) || -1;
   const category = db.prepare('SELECT * FROM categories WHERE id = ?').get(id);
