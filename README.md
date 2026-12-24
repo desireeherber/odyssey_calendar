@@ -26,11 +26,20 @@ npm start              # http://localhost:3000
 ```
 
 On first run (empty database) an admin account is seeded from `ADMIN_USERNAME` / `ADMIN_PASSWORD`
-(defaults: `admin` / `changeme` — **change this before deploying**), along with four pregenerated
-entry types: **Story Event** (turquoise blue `#40e0d0`), **Setting Event** (dark blue `#191970`),
-**Session Event** (green `#228b22`) and **Character Event** (red `#a63328`). Seeding only happens
-when the database is empty; later changes to `.env` do not overwrite existing accounts or
-categories. On an existing installation you can add or rename entry types in the admin panel.
+(defaults: `admin` / `changeme` — **change this before deploying**), along with these pregenerated
+entry types:
+
+- **Story Event** — turquoise blue `#40e0d0`
+- **Setting Event** — dark blue `#191970`
+- **Session Event** — green `#228b22`
+- **Character Event** — red `#a63328`
+- **Quest Event** — gold-yellow `#ffd700`
+- **Followers General Event** — light purple `#d8bfd8`
+- **Follower Personal Event** — pale pink `#fadadd`
+
+Seeding only happens when the database is empty; later changes to `.env` do not overwrite existing
+accounts or categories. On an existing installation you can add or rename entry types in the admin
+panel.
 
 Configuration via environment variables (or `.env`):
 

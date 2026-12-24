@@ -77,10 +77,13 @@ if (!db.prepare('SELECT value FROM settings WHERE key = ?').get('month_names')) 
 }
 
 const DEFAULT_CATEGORIES = [
-  ['Story Event', '#40e0d0'],     // turquoise blue
-  ['Setting Event', '#191970'],   // dark blue
-  ['Session Event', '#228b22'],   // green
-  ['Character Event', '#a63328'], // red
+  ['Story Event', '#40e0d0'],              // turquoise blue
+  ['Setting Event', '#191970'],            // dark blue
+  ['Session Event', '#228b22'],            // green
+  ['Character Event', '#a63328'],          // red
+  ['Quest Event', '#ffd700'],              // gold-yellow
+  ['Followers General Event', '#d8bfd8'],  // light purple
+  ['Follower Personal Event', '#fadadd'],  // pale pink
 ];
 
 if (db.prepare('SELECT COUNT(*) AS n FROM categories').get().n === 0) {
