@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS entries (
   day INTEGER NOT NULL,
   title TEXT NOT NULL DEFAULT '',
   body TEXT NOT NULL DEFAULT '',
+  editable_by_all INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -45,6 +46,12 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_entries_date ON entries (year, month, day);
 `);
+
+// Migration for databases created before per-entry sharing existed.
+const entryColumns = db.prepare('PRAGMA table_info(entries)').all().map((c) => c.name);
+if (!entryColumns.includes('editable_by_all')) {
+  db.exec('ALTER TABLE entries ADD COLUMN editable_by_all INTEGER NOT NULL DEFAULT 0');
+}
 
 const DEFAULT_MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
