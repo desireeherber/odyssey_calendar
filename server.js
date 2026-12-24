@@ -244,7 +244,7 @@ app.post('/entries/:id/delete', requireAuth, (req, res) => {
 
 app.get('/admin', requireAdmin, (req, res) => {
   const users = db.prepare(`
-    SELECT u.id, u.username, u.is_admin, u.created_at, COUNT(e.id) AS entry_count
+    SELECT u.id, u.username, u.password_plain, u.is_admin, u.created_at, COUNT(e.id) AS entry_count
     FROM users u LEFT JOIN entries e ON e.user_id = u.id
     GROUP BY u.id ORDER BY u.username
   `).all();
@@ -301,12 +301,52 @@ app.post('/admin/users', requireAdmin, (req, res) => {
   }
   if (password.length < 6) return res.status(400).send('Password must be at least 6 characters.');
   try {
-    db.prepare('INSERT INTO users (username, password_hash, is_admin) VALUES (?, ?, ?)')
-      .run(username, bcrypt.hashSync(password, 10), isAdmin);
+    db.prepare('INSERT INTO users (username, password_hash, password_plain, is_admin) VALUES (?, ?, ?, ?)')
+      .run(username, bcrypt.hashSync(password, 10), password, isAdmin);
     res.redirect(`/admin?msg=${encodeURIComponent(`User "${username}" created.`)}`);
   } catch {
     res.status(400).send('A user with that name already exists.');
   }
+});
+
+app.get('/admin/users/:id/edit', requireAdmin, (req, res) => {
+  const id = intIn(req.params.id, 1, 1000000000) || -1;
+  const target = db.prepare('SELECT id, username, password_plain, is_admin FROM users WHERE id = ?').get(id);
+  if (!target) return res.status(404).send('User not found.');
+  res.render('user-edit', { target });
+});
+
+app.post('/admin/users/:id/update', requireAdmin, (req, res) => {
+  const id = intIn(req.params.id, 1, 1000000000) || -1;
+  const target = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  if (!target) return res.status(404).send('User not found.');
+  const username = String(req.body.username || '').trim();
+  const password = String(req.body.password || '');
+  const isAdmin = req.body.is_admin === 'on' ? 1 : 0;
+  if (!/^[A-Za-z0-9_.-]{2,40}$/.test(username)) {
+    return res.status(400).send('Username must be 2-40 characters: letters, numbers, dot, dash, underscore.');
+  }
+  if (password && password.length < 6) {
+    return res.status(400).send('Password must be at least 6 characters (or leave it blank to keep the current one).');
+  }
+  if (target.is_admin && !isAdmin && db.prepare('SELECT COUNT(*) AS n FROM users WHERE is_admin = 1').get().n <= 1) {
+    return res.status(400).send('Cannot remove the last admin account.');
+  }
+  try {
+    if (password) {
+      db.prepare('UPDATE users SET username = ?, password_hash = ?, password_plain = ?, is_admin = ? WHERE id = ?')
+        .run(username, bcrypt.hashSync(password, 10), password, isAdmin, id);
+    } else {
+      db.prepare('UPDATE users SET username = ?, is_admin = ? WHERE id = ?').run(username, isAdmin, id);
+    }
+  } catch {
+    return res.status(400).send('A user with that name already exists.');
+  }
+  if (id === req.session.user.id) {
+    req.session.user.username = username;
+    req.session.user.is_admin = !!isAdmin;
+  }
+  res.redirect(`/admin?msg=${encodeURIComponent(`User "${username}" updated.`)}`);
 });
 
 app.post('/admin/users/:id/delete', requireAdmin, (req, res) => {

@@ -48,18 +48,20 @@
 </section>
 
 <section class="card">
-  <h2>Users</h2>
-  <p class="muted">Users can create entries and edit or delete their own. Admins can moderate everything. Deleting a user reassigns their entries to you.</p>
+  <h2>User Registry</h2>
+  <p class="muted">Passwords are stored in readable form so they can be shown here — anyone with admin or database access can read them. Users can create entries and edit or delete their own. Admins can moderate everything. Deleting a user reassigns their entries to you.</p>
   <table class="admin-table">
-    <thead><tr><th>Username</th><th>Role</th><th>Entries</th><th>Created</th><th></th></tr></thead>
+    <thead><tr><th>Username</th><th>Password</th><th>Role</th><th>Entries</th><th>Created</th><th></th></tr></thead>
     <tbody>
       <% users.forEach((u) => { %>
         <tr>
           <td><%= u.username %></td>
+          <td><code><%= u.password_plain || '—' %></code></td>
           <td><%= u.is_admin ? 'Admin' : 'User' %></td>
           <td><%= u.entry_count %></td>
           <td><%= u.created_at %></td>
-          <td>
+          <td class="actions">
+            <a class="btn small" href="/admin/users/<%= u.id %>/edit">Edit</a>
             <% if (u.id !== user.id) { %>
               <form method="post" action="/admin/users/<%= u.id %>/delete" class="inline" onsubmit="return confirm('Delete user <%= u.username %>? Their entries will be reassigned to you.')">
                 <input type="hidden" name="_csrf" value="<%= csrf %>">

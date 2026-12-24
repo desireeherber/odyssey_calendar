@@ -350,6 +350,8 @@ input[type="color"] { width: 48px; height: 36px; padding: 2px; border: 1px solid
 }
 
 .inline-form { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.actions { white-space: nowrap; }
+.actions .btn { margin-right: 4px; }
 
 @media (max-width: 640px) {
   .container { padding: 12px; }
