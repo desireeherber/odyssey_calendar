@@ -1,0 +1,53 @@
+<%- include('partials/head', { title: monthName + ' ' + day + ', ' + year }) %>
+<p><a href="/?year=<%= year %>&month=<%= month %>">&larr; Back to <%= monthName %> <%= year %></a></p>
+<h1><%= monthName %> <%= day %>, <span class="year"><%= year %></span></h1>
+
+<% if (!entries.length) { %>
+  <p class="muted">No entries on this day yet.</p>
+<% } %>
+
+<% entries.forEach((e) => { %>
+  <article class="card entry-card" id="entry-<%= e.id %>" style="--cat:<%= e.category_color %>">
+    <header class="entry-head">
+      <span class="chip" style="--cat:<%= e.category_color %>"><span class="dot"></span><%= e.category_name %></span>
+      <span class="muted">by <%= e.author %></span>
+    </header>
+    <h2 class="entry-title"><%- e.title %></h2>
+    <div class="entry-body rich"><%- e.body %></div>
+    <% if (user.is_admin || e.user_id === user.id) { %>
+      <div class="entry-actions">
+        <a class="btn small" href="/entries/<%= e.id %>/edit">Edit</a>
+        <form method="post" action="/entries/<%= e.id %>/delete" class="inline" onsubmit="return confirm('Delete this entry?')">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button type="submit" class="btn small danger">Delete</button>
+        </form>
+      </div>
+    <% } %>
+  </article>
+<% }) %>
+
+<section class="card">
+  <h2>Add an entry</h2>
+  <% if (!categories.length) { %>
+    <p class="error">No categories exist yet. An admin must create one in the admin panel first.</p>
+  <% } else { %>
+    <form method="post" action="/entries">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="year" value="<%= year %>">
+      <input type="hidden" name="month" value="<%= month %>">
+      <input type="hidden" name="day" value="<%= day %>">
+      <div class="field">
+        <label class="field-label" for="category_id">Category</label>
+        <select id="category_id" name="category_id" required>
+          <% categories.forEach((c) => { %>
+            <option value="<%= c.id %>"><%= c.name %></option>
+          <% }) %>
+        </select>
+      </div>
+      <%- include('partials/editor', { field: 'title', label: 'Title (shown in the calendar)', value: '' }) %>
+      <%- include('partials/editor', { field: 'body', label: 'Text (shown when the day is selected)', value: '' }) %>
+      <button class="btn primary" type="submit">Save entry</button>
+    </form>
+  <% } %>
+</section>
+<%- include('partials/foot') %>

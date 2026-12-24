@@ -1,0 +1,82 @@
+<%- include('partials/head', { title: 'Admin' }) %>
+<h1>Admin configuration</h1>
+
+<section class="card">
+  <h2>Month names</h2>
+  <p class="muted">These names are used throughout the calendar. All twelve are required.</p>
+  <form method="post" action="/admin/months">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="month-grid">
+      <% monthNames.forEach((name, i) => { %>
+        <div class="field">
+          <label class="field-label" for="month_<%= i + 1 %>">Month <%= i + 1 %></label>
+          <input type="text" id="month_<%= i + 1 %>" name="month_<%= i + 1 %>" value="<%= name %>" maxlength="60" required>
+        </div>
+      <% }) %>
+    </div>
+    <button class="btn primary" type="submit">Save month names</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Categories</h2>
+  <p class="muted">Entries are color-coded by category. A category can only be deleted while it has no entries.</p>
+  <table class="admin-table">
+    <thead><tr><th>Color</th><th>Name</th><th>Entries</th><th></th></tr></thead>
+    <tbody>
+      <% categories.forEach((c) => { %>
+        <tr>
+          <td><span class="swatch" style="background:<%= c.color %>"></span> <code><%= c.color %></code></td>
+          <td><%= c.name %></td>
+          <td><%= c.entry_count %></td>
+          <td>
+            <form method="post" action="/admin/categories/<%= c.id %>/delete" class="inline" onsubmit="return confirm('Delete category <%= c.name %>?')">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <button type="submit" class="btn small danger">Delete</button>
+            </form>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+  <form method="post" action="/admin/categories" class="inline-form">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="text" name="name" placeholder="New category name" maxlength="60" required>
+    <input type="color" name="color" value="#b87333" title="Category color" required>
+    <button class="btn primary" type="submit">Add category</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Users</h2>
+  <p class="muted">Users can create entries and edit or delete their own. Admins can moderate everything. Deleting a user reassigns their entries to you.</p>
+  <table class="admin-table">
+    <thead><tr><th>Username</th><th>Role</th><th>Entries</th><th>Created</th><th></th></tr></thead>
+    <tbody>
+      <% users.forEach((u) => { %>
+        <tr>
+          <td><%= u.username %></td>
+          <td><%= u.is_admin ? 'Admin' : 'User' %></td>
+          <td><%= u.entry_count %></td>
+          <td><%= u.created_at %></td>
+          <td>
+            <% if (u.id !== user.id) { %>
+              <form method="post" action="/admin/users/<%= u.id %>/delete" class="inline" onsubmit="return confirm('Delete user <%= u.username %>? Their entries will be reassigned to you.')">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <button type="submit" class="btn small danger">Delete</button>
+              </form>
+            <% } %>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+  <form method="post" action="/admin/users" class="inline-form">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="text" name="username" placeholder="Username" maxlength="40" required>
+    <input type="password" name="password" placeholder="Password (min 6 chars)" required autocomplete="new-password">
+    <label class="checkbox"><input type="checkbox" name="is_admin"> Admin</label>
+    <button class="btn primary" type="submit">Add user</button>
+  </form>
+</section>
+<%- include('partials/foot') %>

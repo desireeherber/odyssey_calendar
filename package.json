@@ -1,0 +1,22 @@
+{
+  "name": "odyssey-calendar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A simple custom calendar: 12 editable months, 30 days per month, 7-day weeks, color-coded rich-text entries.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.3.0",
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "express": "^4.21.0",
+    "express-session": "^1.18.0",
+    "sanitize-html": "^2.13.0"
+  }
+}

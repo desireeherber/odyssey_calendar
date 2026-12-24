@@ -1,0 +1,23 @@
+<%- include('partials/head', { title: 'Edit entry' }) %>
+<p><a href="/day?year=<%= entry.year %>&month=<%= entry.month %>&day=<%= entry.day %>">&larr; Back to <%= monthName %> <%= entry.day %>, <%= entry.year %></a></p>
+<h1>Edit entry</h1>
+<section class="card">
+  <form method="post" action="/entries/<%= entry.id %>/update">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="year" value="<%= entry.year %>">
+    <input type="hidden" name="month" value="<%= entry.month %>">
+    <input type="hidden" name="day" value="<%= entry.day %>">
+    <div class="field">
+      <label class="field-label" for="category_id">Category</label>
+      <select id="category_id" name="category_id" required>
+        <% categories.forEach((c) => { %>
+          <option value="<%= c.id %>" <%= c.id === entry.category_id ? 'selected' : '' %>><%= c.name %></option>
+        <% }) %>
+      </select>
+    </div>
+    <%- include('partials/editor', { field: 'title', label: 'Title (shown in the calendar)', value: entry.title }) %>
+    <%- include('partials/editor', { field: 'body', label: 'Text (shown when the day is selected)', value: entry.body }) %>
+    <button class="btn primary" type="submit">Save changes</button>
+  </form>
+</section>
+<%- include('partials/foot') %>

@@ -1,0 +1,337 @@
+require('dotenv').config();
+const path = require('path');
+const crypto = require('crypto');
+const express = require('express');
+const session = require('express-session');
+const bcrypt = require('bcryptjs');
+const { db, getMonthNames, setMonthNames } = require('./db');
+const { cleanHtml, plainText } = require('./sanitize');
+const createStore = require('./session-store');
+
+const app = express();
+const PORT = Number(process.env.PORT || 3000);
+const DAYS_PER_MONTH = 30;
+const MONTHS_PER_YEAR = 12;
+
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
+app.use(express.urlencoded({ extended: false, limit: '1mb' }));
+app.use(express.static(path.join(__dirname, 'public')));
+app.use(session({
+  store: createStore(session, db),
+  secret: process.env.SESSION_SECRET || 'dev-only-secret-change-me',
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    sameSite: 'lax',
+    maxAge: 7 * 24 * 3600 * 1000,
+    secure: process.env.COOKIE_SECURE === '1',
+  },
+}));
+
+app.use((req, res, next) => {
+  if (!req.session.csrf) req.session.csrf = crypto.randomUUID();
+  res.locals.csrf = req.session.csrf;
+  if (req.method === 'POST' && (!req.body._csrf || req.body._csrf !== req.session.csrf)) {
+    return res.status(403).send('Invalid CSRF token. Go back, reload the page and try again.');
+  }
+  next();
+});
+
+app.use((req, res, next) => {
+  res.locals.user = req.session.user || null;
+  res.locals.msg = typeof req.query.msg === 'string' ? req.query.msg : null;
+  next();
+});
+
+function requireAuth(req, res, next) {
+  if (!req.session.user) return res.redirect('/login');
+  next();
+}
+
+function requireAdmin(req, res, next) {
+  if (!req.session.user || !req.session.user.is_admin) {
+    return res.status(403).send('Admins only.');
+  }
+  next();
+}
+
+function intIn(value, min, max) {
+  const n = Number.parseInt(value, 10);
+  if (!Number.isInteger(n) || n < min || n > max) return null;
+  return n;
+}
+
+function parseDateQuery(query) {
+  const now = new Date();
+  let year = intIn(query.year, -1000000, 1000000);
+  let month = intIn(query.month, 1, MONTHS_PER_YEAR);
+  if (year === null) year = now.getFullYear();
+  if (month === null) month = now.getMonth() + 1;
+  return { year, month };
+}
+
+function dayUrl(year, month, day) {
+  return `/day?year=${year}&month=${month}&day=${day}`;
+}
+
+function loadEntry(id) {
+  return db.prepare(`
+    SELECT e.*, c.name AS category_name, c.color AS category_color, u.username AS author
+    FROM entries e
+    JOIN categories c ON c.id = e.category_id
+    JOIN users u ON u.id = e.user_id
+    WHERE e.id = ?
+  `).get(id);
+}
+
+function canModify(user, entry) {
+  return user.is_admin || entry.user_id === user.id;
+}
+
+// ---------- Auth ----------
+
+app.get('/login', (req, res) => {
+  if (req.session.user) return res.redirect('/');
+  res.render('login', { error: null });
+});
+
+app.post('/login', (req, res) => {
+  const username = String(req.body.username || '').trim();
+  const password = String(req.body.password || '');
+  const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
+  if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+    return res.status(401).render('login', { error: 'Invalid username or password.' });
+  }
+  req.session.regenerate((err) => {
+    if (err) return res.status(500).send('Session error.');
+    req.session.user = { id: user.id, username: user.username, is_admin: !!user.is_admin };
+    res.redirect('/');
+  });
+});
+
+app.post('/logout', (req, res) => {
+  req.session.destroy(() => res.redirect('/login'));
+});
+
+// ---------- Calendar ----------
+
+app.get('/', requireAuth, (req, res) => {
+  const { year, month } = parseDateQuery(req.query);
+  const monthNames = getMonthNames();
+  const entries = db.prepare(`
+    SELECT e.*, c.name AS category_name, c.color AS category_color, u.username AS author
+    FROM entries e
+    JOIN categories c ON c.id = e.category_id
+    JOIN users u ON u.id = e.user_id
+    WHERE e.year = ? AND e.month = ?
+    ORDER BY e.day, e.id
+  `).all(year, month);
+
+  const byDay = new Map();
+  for (const entry of entries) {
+    if (!byDay.has(entry.day)) byDay.set(entry.day, []);
+    byDay.get(entry.day).push(entry);
+  }
+
+  const days = [];
+  for (let d = 1; d <= DAYS_PER_MONTH; d++) {
+    days.push({ day: d, seventh: d % 7 === 0, entries: byDay.get(d) || [] });
+  }
+
+  const now = new Date();
+  const today = { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
+  const prev = month === 1 ? { year: year - 1, month: MONTHS_PER_YEAR } : { year, month: month - 1 };
+  const next = month === MONTHS_PER_YEAR ? { year: year + 1, month: 1 } : { year, month: month + 1 };
+  const categories = db.prepare('SELECT * FROM categories ORDER BY name').all();
+
+  res.render('calendar', {
+    year,
+    month,
+    monthName: monthNames[month - 1],
+    monthNames,
+    days,
+    fillers: (7 - (DAYS_PER_MONTH % 7)) % 7,
+    categories,
+    prev,
+    next,
+    today,
+  });
+});
+
+app.get('/day', requireAuth, (req, res) => {
+  const { year, month } = parseDateQuery(req.query);
+  const day = intIn(req.query.day, 1, DAYS_PER_MONTH);
+  if (day === null) return res.redirect(`/?year=${year}&month=${month}`);
+  const monthNames = getMonthNames();
+  const entries = db.prepare(`
+    SELECT e.*, c.name AS category_name, c.color AS category_color, u.username AS author
+    FROM entries e
+    JOIN categories c ON c.id = e.category_id
+    JOIN users u ON u.id = e.user_id
+    WHERE e.year = ? AND e.month = ? AND e.day = ?
+    ORDER BY e.id
+  `).all(year, month, day);
+  const categories = db.prepare('SELECT * FROM categories ORDER BY name').all();
+  res.render('day', {
+    year,
+    month,
+    day,
+    monthName: monthNames[month - 1],
+    entries,
+    categories,
+  });
+});
+
+// ---------- Entries ----------
+
+function readEntryForm(body) {
+  const year = intIn(body.year, -1000000, 1000000);
+  const month = intIn(body.month, 1, MONTHS_PER_YEAR);
+  const day = intIn(body.day, 1, DAYS_PER_MONTH);
+  const categoryId = intIn(body.category_id, 1, 1000000000);
+  const category = categoryId === null ? null : db.prepare('SELECT id FROM categories WHERE id = ?').get(categoryId);
+  if (year === null || month === null || day === null || !category) return null;
+  const title = cleanHtml(body.title);
+  const text = cleanHtml(body.body);
+  if (!plainText(title)) return null;
+  return { year, month, day, categoryId: category.id, title, body: text };
+}
+
+app.post('/entries', requireAuth, (req, res) => {
+  const data = readEntryForm(req.body);
+  if (!data) return res.status(400).send('Invalid entry: date, category and a non-empty title are required.');
+  db.prepare(
+    'INSERT INTO entries (user_id, category_id, year, month, day, title, body) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).run(req.session.user.id, data.categoryId, data.year, data.month, data.day, data.title, data.body);
+  res.redirect(dayUrl(data.year, data.month, data.day) + `&msg=${encodeURIComponent('Entry created.')}`);
+});
+
+app.get('/entries/:id/edit', requireAuth, (req, res) => {
+  const entry = loadEntry(intIn(req.params.id, 1, 1000000000) || -1);
+  if (!entry) return res.status(404).send('Entry not found.');
+  if (!canModify(req.session.user, entry)) return res.status(403).send('You can only edit your own entries.');
+  const categories = db.prepare('SELECT * FROM categories ORDER BY name').all();
+  const monthNames = getMonthNames();
+  res.render('entry-edit', { entry, categories, monthName: monthNames[entry.month - 1] });
+});
+
+app.post('/entries/:id/update', requireAuth, (req, res) => {
+  const id = intIn(req.params.id, 1, 1000000000) || -1;
+  const entry = loadEntry(id);
+  if (!entry) return res.status(404).send('Entry not found.');
+  if (!canModify(req.session.user, entry)) return res.status(403).send('You can only edit your own entries.');
+  const data = readEntryForm(req.body);
+  if (!data) return res.status(400).send('Invalid entry: date, category and a non-empty title are required.');
+  db.prepare(
+    `UPDATE entries SET category_id = ?, year = ?, month = ?, day = ?, title = ?, body = ?,
+     updated_at = datetime('now') WHERE id = ?`
+  ).run(data.categoryId, data.year, data.month, data.day, data.title, data.body, id);
+  res.redirect(dayUrl(data.year, data.month, data.day) + `&msg=${encodeURIComponent('Entry updated.')}`);
+});
+
+app.post('/entries/:id/delete', requireAuth, (req, res) => {
+  const id = intIn(req.params.id, 1, 1000000000) || -1;
+  const entry = loadEntry(id);
+  if (!entry) return res.status(404).send('Entry not found.');
+  if (!canModify(req.session.user, entry)) return res.status(403).send('You can only delete your own entries.');
+  db.prepare('DELETE FROM entries WHERE id = ?').run(id);
+  res.redirect(dayUrl(entry.year, entry.month, entry.day) + `&msg=${encodeURIComponent('Entry deleted.')}`);
+});
+
+// ---------- Admin ----------
+
+app.get('/admin', requireAdmin, (req, res) => {
+  const users = db.prepare(`
+    SELECT u.id, u.username, u.is_admin, u.created_at, COUNT(e.id) AS entry_count
+    FROM users u LEFT JOIN entries e ON e.user_id = u.id
+    GROUP BY u.id ORDER BY u.username
+  `).all();
+  const categories = db.prepare(`
+    SELECT c.*, COUNT(e.id) AS entry_count
+    FROM categories c LEFT JOIN entries e ON e.category_id = c.id
+    GROUP BY c.id ORDER BY c.name
+  `).all();
+  res.render('admin', { users, categories, monthNames: getMonthNames() });
+});
+
+app.post('/admin/months', requireAdmin, (req, res) => {
+  const names = [];
+  for (let i = 1; i <= MONTHS_PER_YEAR; i++) {
+    const name = String(req.body[`month_${i}`] || '').trim();
+    if (!name) return res.status(400).send('All twelve month names are required.');
+    names.push(name.slice(0, 60));
+  }
+  setMonthNames(names);
+  res.redirect(`/admin?msg=${encodeURIComponent('Month names saved.')}`);
+});
+
+app.post('/admin/categories', requireAdmin, (req, res) => {
+  const name = String(req.body.name || '').trim().slice(0, 60);
+  const color = String(req.body.color || '');
+  if (!name) return res.status(400).send('Category name is required.');
+  if (!/^#[0-9a-fA-F]{6}$/.test(color)) return res.status(400).send('Color must be a hex value like #b87333.');
+  try {
+    db.prepare('INSERT INTO categories (name, color) VALUES (?, ?)').run(name, color);
+    res.redirect(`/admin?msg=${encodeURIComponent(`Category "${name}" created.`)}`);
+  } catch {
+    res.status(400).send('A category with that name already exists.');
+  }
+});
+
+app.post('/admin/categories/:id/delete', requireAdmin, (req, res) => {
+  const id = intIn(req.params.id, 1, 1000000000) || -1;
+  const category = db.prepare('SELECT * FROM categories WHERE id = ?').get(id);
+  if (!category) return res.status(404).send('Category not found.');
+  const used = db.prepare('SELECT COUNT(*) AS n FROM entries WHERE category_id = ?').get(id).n;
+  if (used > 0) {
+    return res.status(400).send(`Category "${category.name}" is used by ${used} entr${used === 1 ? 'y' : 'ies'}. Delete or recategorize those entries first.`);
+  }
+  db.prepare('DELETE FROM categories WHERE id = ?').run(id);
+  res.redirect(`/admin?msg=${encodeURIComponent(`Category "${category.name}" deleted.`)}`);
+});
+
+app.post('/admin/users', requireAdmin, (req, res) => {
+  const username = String(req.body.username || '').trim();
+  const password = String(req.body.password || '');
+  const isAdmin = req.body.is_admin === 'on' ? 1 : 0;
+  if (!/^[A-Za-z0-9_.-]{2,40}$/.test(username)) {
+    return res.status(400).send('Username must be 2-40 characters: letters, numbers, dot, dash, underscore.');
+  }
+  if (password.length < 6) return res.status(400).send('Password must be at least 6 characters.');
+  try {
+    db.prepare('INSERT INTO users (username, password_hash, is_admin) VALUES (?, ?, ?)')
+      .run(username, bcrypt.hashSync(password, 10), isAdmin);
+    res.redirect(`/admin?msg=${encodeURIComponent(`User "${username}" created.`)}`);
+  } catch {
+    res.status(400).send('A user with that name already exists.');
+  }
+});
+
+app.post('/admin/users/:id/delete', requireAdmin, (req, res) => {
+  const id = intIn(req.params.id, 1, 1000000000) || -1;
+  const target = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  if (!target) return res.status(404).send('User not found.');
+  if (target.id === req.session.user.id) return res.status(400).send('You cannot delete your own account.');
+  if (target.is_admin && db.prepare('SELECT COUNT(*) AS n FROM users WHERE is_admin = 1').get().n <= 1) {
+    return res.status(400).send('Cannot delete the last admin account.');
+  }
+  const reassigned = db.prepare('SELECT COUNT(*) AS n FROM entries WHERE user_id = ?').get(id).n;
+  db.transaction(() => {
+    db.prepare('UPDATE entries SET user_id = ? WHERE user_id = ?').run(req.session.user.id, id);
+    db.prepare('DELETE FROM users WHERE id = ?').run(id);
+  })();
+  const note = reassigned > 0 ? ` Their ${reassigned} entr${reassigned === 1 ? 'y was' : 'ies were'} reassigned to you.` : '';
+  res.redirect(`/admin?msg=${encodeURIComponent(`User "${target.username}" deleted.${note}`)}`);
+});
+
+app.use((req, res) => res.status(404).send('Not found.'));
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).send('Unexpected server error.');
+});
+
+app.listen(PORT, () => {
+  console.log(`Odyssey Calendar listening on port ${PORT}`);
+});

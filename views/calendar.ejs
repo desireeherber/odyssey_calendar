@@ -1,0 +1,55 @@
+<%- include('partials/head', { title: monthName + ' ' + year }) %>
+<div class="cal-head">
+  <a class="btn" href="/?year=<%= prev.year %>&month=<%= prev.month %>">&larr; Previous</a>
+  <h1><%= monthName %> <span class="year"><%= year %></span></h1>
+  <a class="btn" href="/?year=<%= next.year %>&month=<%= next.month %>">Next &rarr;</a>
+</div>
+
+<form class="jump" method="get" action="/">
+  <label>Month
+    <select name="month">
+      <% monthNames.forEach((name, i) => { %>
+        <option value="<%= i + 1 %>" <%= (i + 1) === month ? 'selected' : '' %>><%= name %></option>
+      <% }) %>
+    </select>
+  </label>
+  <label>Year
+    <input type="number" name="year" value="<%= year %>" required>
+  </label>
+  <button class="btn" type="submit">Go</button>
+</form>
+
+<div class="calendar-scroll">
+  <div class="weekdays">
+    <% for (let i = 1; i <= 7; i++) { %>
+      <div class="weekday <%= i === 7 ? 'seventh' : '' %>">Day <%= i %></div>
+    <% } %>
+  </div>
+  <div class="grid">
+    <% days.forEach((d) => { %>
+      <div class="cell <%= d.seventh ? 'seventh' : '' %> <%= (d.day === today.day && month === today.month && year === today.year) ? 'today' : '' %>">
+        <a class="daynum" href="/day?year=<%= year %>&month=<%= month %>&day=<%= d.day %>"><%= d.day %></a>
+        <div class="entries">
+          <% d.entries.slice(0, 4).forEach((e) => { %>
+            <a class="entry" href="/day?year=<%= year %>&month=<%= month %>&day=<%= d.day %>#entry-<%= e.id %>" style="--cat:<%= e.category_color %>" title="<%= e.category_name %>">
+              <span class="dot"></span><span class="etitle"><%- e.title %></span>
+            </a>
+          <% }) %>
+          <% if (d.entries.length > 4) { %>
+            <a class="more" href="/day?year=<%= year %>&month=<%= month %>&day=<%= d.day %>">+<%= d.entries.length - 4 %> more</a>
+          <% } %>
+        </div>
+      </div>
+    <% }) %>
+    <% for (let i = 0; i < fillers; i++) { %><div class="cell filler"></div><% } %>
+  </div>
+</div>
+
+<% if (categories.length) { %>
+  <div class="legend">
+    <% categories.forEach((c) => { %>
+      <span class="chip" style="--cat:<%= c.color %>"><span class="dot"></span><%= c.name %></span>
+    <% }) %>
+  </div>
+<% } %>
+<%- include('partials/foot') %>

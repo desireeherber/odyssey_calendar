@@ -1,0 +1,105 @@
+# Odyssey Calendar
+
+A small self-hosted calendar for custom calendars: **12 months with editable names, 30 days per month, arranged in 7-day weeks with the 7th day highlighted**. Entries are color-coded by admin-defined categories and support rich text (bold, italic, underline, strikethrough, lists, quotes, line breaks and tables).
+
+Beige, white, red and copper design. Admin account plus regular user accounts.
+
+## Features
+
+- Month grid: 30 days in 7-column weeks; every 7th day (7, 14, 21, 28) is visually highlighted; today is outlined.
+- Editable month names (admin panel).
+- Multiple entries per day, each with a color-coded category, a rich-text **title** (shown in the calendar cell) and a rich-text **body** (shown on the day page).
+- Rich text: bold, italic, underline, strikethrough, bulleted/numbered lists, quotes, line breaks and tables. All HTML is sanitized server-side (allowlist), so script injection is stripped.
+- Accounts: seeded admin + admin-created users. Users manage their own entries; admins moderate everything, manage categories, month names and users.
+- Session login (SQLite-backed sessions), CSRF protection on all forms, bcrypt password hashing.
+
+## Tech
+
+Node.js (>= 18) + Express + EJS + SQLite (`better-sqlite3`). No build step, no frontend framework.
+
+## Run locally
+
+```bash
+npm install
+cp .env.example .env   # set SESSION_SECRET and ADMIN_PASSWORD
+npm start              # http://localhost:3000
+```
+
+On first run (empty database) an admin account is seeded from `ADMIN_USERNAME` / `ADMIN_PASSWORD`
+(defaults: `admin` / `changeme` — **change this before deploying**). The admin account and the
+"General" category are only seeded when the database is empty; later changes to `.env` do not
+overwrite existing accounts.
+
+Configuration via environment variables (or `.env`):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP port |
+| `SESSION_SECRET` | dev value | **Set to a long random string in production** |
+| `ADMIN_USERNAME` | `admin` | Seed admin username (first run only) |
+| `ADMIN_PASSWORD` | `changeme` | Seed admin password (first run only) |
+| `DATA_DIR` | `./data` | Where `calendar.db` is stored |
+| `COOKIE_SECURE` | unset | Set to `1` when serving over HTTPS |
+
+## Deploy on an Oracle Cloud Always Free Ubuntu VM
+
+1. **Install Node.js 20 LTS and build tools** (SSH into the VM):
+
+   ```bash
+   sudo apt update
+   sudo apt install -y build-essential python3 ca-certificates curl
+   curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+   sudo apt install -y nodejs
+   ```
+
+2. **Copy the app to the VM** (e.g. `git clone` your repo into `/opt/odyssey-calendar` or `scp` the files), then:
+
+   ```bash
+   cd /opt/odyssey-calendar
+   npm install --omit=dev
+   cp .env.example .env
+   # edit .env: set SESSION_SECRET and ADMIN_PASSWORD before first start
+   ```
+
+3. **Open the firewall.** In the OCI console, add an ingress rule to the instance's security list
+   (e.g. TCP port `3000` from your IP range), and on the VM either open the port:
+
+   ```bash
+   sudo ufw allow 3000/tcp
+   ```
+
+   or run behind nginx/Apache as a reverse proxy (recommended if you want HTTPS; then set
+   `COOKIE_SECURE=1`).
+
+4. **Run it as a service** — `/etc/systemd/system/odyssey-calendar.service`:
+
+   ```ini
+   [Unit]
+   Description=Odyssey Calendar
+   After=network.target
+
+   [Service]
+   Type=simple
+   User=ubuntu
+   WorkingDirectory=/opt/odyssey-calendar
+   EnvironmentFile=/opt/odyssey-calendar/.env
+   ExecStart=/usr/bin/node server.js
+   Restart=on-failure
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now odyssey-calendar
+   ```
+
+5. **Log in** as the seeded admin, then use the **Admin** page to rename months, create categories
+   (name + color) and create user accounts.
+
+## Backups
+
+All data lives in `DATA_DIR` (default `./data/calendar.db`). Copy that file (plus `calendar.db-wal`
+if present, or use `sqlite3 calendar.db ".backup 'backup.db'"`) to back up. Sessions are stored in
+the same database.
