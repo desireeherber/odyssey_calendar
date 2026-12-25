@@ -146,11 +146,11 @@ function urlFor(view, date) {
 function getEntriesBetween(startSerial, endSerial, includeHidden) {
   return db.prepare(`
     SELECT e.*, c.name AS category_name, c.color AS category_color, u.username AS author,
-      (e.year * 360 + (e.month - 1) * 30 + e.day) AS serial
+      (e.year * 360 + (e.month - 1) * 30 + (e.day - 1)) AS serial
     FROM entries e
     JOIN categories c ON c.id = e.category_id
     JOIN users u ON u.id = e.user_id
-    WHERE (e.year * 360 + (e.month - 1) * 30 + e.day) BETWEEN ? AND ?
+    WHERE (e.year * 360 + (e.month - 1) * 30 + (e.day - 1)) BETWEEN ? AND ?
       AND (e.admin_only = 0 OR ? = 1)
     ORDER BY serial, e.id
   `).all(startSerial, endSerial, includeHidden ? 1 : 0);
