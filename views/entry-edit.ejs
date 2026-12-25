@@ -38,7 +38,10 @@
         <label class="checkbox"><input type="checkbox" name="admin_only" <%= entry.admin_only ? 'checked' : '' %>> Only visible to admins</label>
       </div>
     <% } %>
-    <button class="btn primary" type="submit">Save changes</button>
+    <div class="inline-form">
+      <button class="btn primary" type="submit">Save changes</button>
+      <a class="btn" href="/?year=<%= entry.year %>&month=<%= entry.month %>&day=<%= entry.day %>">Cancel</a>
+    </div>
   </form>
 </section>
 <%- include('partials/foot') %>
