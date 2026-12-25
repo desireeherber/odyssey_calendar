@@ -2,6 +2,11 @@
   document.querySelectorAll('.cell:not(.filler)').forEach(function (cell) {
     const entries = cell.querySelector('.entries');
     if (!entries) return;
+    const updateOverflow = function () {
+      entries.classList.toggle('has-overflow', entries.scrollHeight > entries.clientHeight);
+    };
+    updateOverflow();
+    window.addEventListener('resize', updateOverflow);
     cell.addEventListener('wheel', function (ev) {
       if (ev.ctrlKey || !ev.deltaY || entries.scrollHeight <= entries.clientHeight) return;
       const unit = ev.deltaMode === 1 ? 16 : (ev.deltaMode === 2 ? entries.clientHeight : 1);

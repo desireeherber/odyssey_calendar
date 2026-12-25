@@ -360,11 +360,14 @@ input[type="color"] { width: 48px; height: 36px; padding: 2px; border: 1px solid
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  direction: rtl;
+  direction: ltr;
   scrollbar-width: thin;
   scrollbar-color: var(--red) var(--beige);
 }
-.entries > * { direction: ltr; }
+.entries.has-overflow {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
 .entries::-webkit-scrollbar { width: 7px; }
 .entries::-webkit-scrollbar-track { background: var(--beige); }
 .entries::-webkit-scrollbar-thumb { background: var(--red); border-radius: 4px; }
