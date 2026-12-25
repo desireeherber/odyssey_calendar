@@ -438,6 +438,7 @@ app.get('/entries/:id/edit', requireAuth, (req, res) => {
     entry,
     categories,
     monthName: monthNames[entry.month - 1],
+    monthNames,
     canChangeSharing: canChangeSharing(req.session.user, entry),
   });
 });

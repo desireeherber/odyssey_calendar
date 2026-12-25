@@ -129,6 +129,8 @@ input[type="text"], input[type="password"], input[type="number"], select {
 }
 input[type="color"] { width: 48px; height: 36px; padding: 2px; border: 1px solid var(--beige-dark); border-radius: 4px; background: var(--white); }
 .inline-form input[type="text"], .inline-form input[type="password"] { width: auto; }
+.inline-form input[type="number"] { width: 110px; }
+.inline-form select { width: auto; }
 .checkbox { display: inline-flex; align-items: center; gap: 4px; }
 
 .login-card { max-width: 420px; margin: 60px auto; }

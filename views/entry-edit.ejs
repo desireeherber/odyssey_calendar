@@ -4,9 +4,18 @@
 <section class="card">
   <form method="post" action="/entries/<%= entry.id %>/update">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <input type="hidden" name="year" value="<%= entry.year %>">
-    <input type="hidden" name="month" value="<%= entry.month %>">
-    <input type="hidden" name="day" value="<%= entry.day %>">
+    <div class="field">
+      <label class="field-label">Date (move the entry to another day, month or year)</label>
+      <div class="inline-form">
+        <input type="number" name="year" value="<%= entry.year %>" required aria-label="Year">
+        <select name="month" aria-label="Month">
+          <% monthNames.forEach((name, i) => { %>
+            <option value="<%= i + 1 %>" <%= (i + 1) === entry.month ? 'selected' : '' %>><%= name %></option>
+          <% }) %>
+        </select>
+        <input type="number" name="day" min="1" max="30" value="<%= entry.day %>" required aria-label="Day">
+      </div>
+    </div>
     <div class="field">
       <label class="field-label" for="category_id">Category</label>
       <select id="category_id" name="category_id" required>
