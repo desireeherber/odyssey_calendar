@@ -76,6 +76,9 @@ if (!entryColumns.includes('editable_by_all')) {
 if (!entryColumns.includes('admin_only')) {
   db.exec('ALTER TABLE entries ADD COLUMN admin_only INTEGER NOT NULL DEFAULT 0');
 }
+if (!entryColumns.includes('entry_order')) {
+  db.exec('ALTER TABLE entries ADD COLUMN entry_order INTEGER NOT NULL DEFAULT 0');
+}
 
 const DEFAULT_MONTHS = [
   'Monat des Neubeginns',

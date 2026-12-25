@@ -414,6 +414,12 @@ input[type="color"] { width: 48px; height: 36px; padding: 2px; border: 1px solid
 }
 .entry:hover { background: var(--beige); }
 .entry-admin-only { opacity: 0.55; border-left-style: dashed; }
+.entry-draggable { cursor: grab; }
+.entry-draggable:active { cursor: grabbing; }
+.entry.dragging { opacity: 0.45; }
+.entry.drop-before, .entry.drop-after { position: relative; z-index: 1; }
+.entry.drop-before { box-shadow: 0 -4px 0 #d3d3d3, 0 0 0 1px var(--beige-dark); }
+.entry.drop-after { box-shadow: 0 4px 0 #d3d3d3, 0 0 0 1px var(--beige-dark); }
 
 .eye-btn {
   background: none;

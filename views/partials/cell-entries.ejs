@@ -1,7 +1,8 @@
-<div class="entries-shell">
+<% const canReorder = user && (user.is_admin || user.is_bookkeeper); %>
+<div class="entries-shell" data-year="<%= date.year %>" data-month="<%= date.month %>" data-day="<%= date.day %>">
   <div class="entries">
     <% entries.forEach((e) => { %>
-      <a class="entry entry-link <%= e.admin_only ? 'entry-admin-only' : '' %>" href="/day?year=<%= date.year %>&month=<%= date.month %>&day=<%= date.day %>#entry-<%= e.id %>" data-entry-id="<%= e.id %>" style="--cat:<%= e.category_color %>" title="<%= e.category_name %><%= e.admin_only ? ' (admins only)' : '' %>">
+      <a class="entry entry-link <%= e.admin_only ? 'entry-admin-only' : '' %> <%= canReorder ? 'entry-draggable' : '' %>" href="/day?year=<%= date.year %>&month=<%= date.month %>&day=<%= date.day %>#entry-<%= e.id %>" data-entry-id="<%= e.id %>" style="--cat:<%= e.category_color %>" title="<%= e.category_name %><%= e.admin_only ? ' (admins only)' : '' %>" <% if (canReorder) { %>draggable="true"<% } %>>
         <span class="dot"></span><span class="etitle"><%- e.title %></span>
       </a>
     <% }) %>

@@ -107,6 +107,13 @@ function loadEntry(id) {
   `).get(id);
 }
 
+function nextEntryOrder(year, month, day) {
+  return db.prepare(`
+    SELECT COALESCE(MAX(entry_order), -1) + 1 AS next
+    FROM entries WHERE year = ? AND month = ? AND day = ?
+  `).get(year, month, day).next;
+}
+
 function canEditEntry(user, entry) {
   return user.is_admin || user.is_bookkeeper || entry.user_id === user.id || !!entry.editable_by_all;
 }
@@ -170,7 +177,7 @@ function getEntriesBetween(startSerial, endSerial, includeHidden) {
     JOIN users u ON u.id = e.user_id
     WHERE (e.year * 360 + (e.month - 1) * 30 + (e.day - 1)) BETWEEN ? AND ?
       AND (e.admin_only = 0 OR ? = 1)
-    ORDER BY serial, e.id
+    ORDER BY serial, e.entry_order, e.id
   `).all(startSerial, endSerial, includeHidden ? 1 : 0);
 }
 
@@ -359,7 +366,7 @@ app.get('/day', (req, res) => {
     JOIN users u ON u.id = e.user_id
     WHERE e.year = ? AND e.month = ? AND e.day = ?
       AND (e.admin_only = 0 OR ? = 1)
-    ORDER BY e.id
+    ORDER BY e.entry_order, e.id
   `).all(year, month, day, isAdmin ? 1 : 0);
   const categories = db.prepare('SELECT * FROM categories ORDER BY name').all();
   res.render('day', {
@@ -403,9 +410,48 @@ app.post('/entries', requireAuth, (req, res) => {
   // Only admins can create admin-only entries; for everyone else the flag is ignored.
   const adminOnly = req.session.user.is_admin ? data.adminOnly : 0;
   db.prepare(
-    'INSERT INTO entries (user_id, category_id, year, month, day, title, body, editable_by_all, admin_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).run(req.session.user.id, data.categoryId, data.year, data.month, data.day, data.title, data.body, data.editableByAll, adminOnly);
+    'INSERT INTO entries (user_id, category_id, year, month, day, title, body, editable_by_all, admin_only, entry_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(req.session.user.id, data.categoryId, data.year, data.month, data.day, data.title, data.body, data.editableByAll, adminOnly, nextEntryOrder(data.year, data.month, data.day));
   res.redirect(calendarUrl(data.year, data.month, data.day) + `&msg=${encodeURIComponent('Entry created.')}`);
+});
+
+app.post('/entries/reorder', requireAuth, (req, res) => {
+  const user = req.session.user;
+  if (!user.is_admin && !user.is_bookkeeper) {
+    return res.status(403).json({ error: 'Only admins and bookkeepers can reorder entries.' });
+  }
+  const year = intIn(req.body.year, -1000000, 1000000);
+  const month = intIn(req.body.month, 1, MONTHS_PER_YEAR);
+  const day = intIn(req.body.day, 1, DAYS_PER_MONTH);
+  if (year === null || month === null || day === null) {
+    return res.status(400).json({ error: 'Invalid entry date.' });
+  }
+  const rawIds = req.body.entry_ids === undefined ? [] : (Array.isArray(req.body.entry_ids) ? req.body.entry_ids : [req.body.entry_ids]);
+  const ids = rawIds.map((value) => intIn(value, 1, 1000000000));
+  if (ids.some((id) => id === null) || new Set(ids).size !== ids.length) {
+    return res.status(400).json({ error: 'Invalid entry order.' });
+  }
+  const allEntries = db.prepare(`
+    SELECT * FROM entries WHERE year = ? AND month = ? AND day = ?
+    ORDER BY entry_order, id
+  `).all(year, month, day);
+  if (!allEntries.length) return res.status(404).json({ error: 'No entries found for this date.' });
+  const visibleEntries = allEntries.filter((entry) => user.is_admin || !entry.admin_only);
+  const visibleById = new Map(visibleEntries.map((entry) => [entry.id, entry]));
+  if (ids.length !== visibleEntries.length || ids.some((id) => !visibleById.has(id))) {
+    return res.status(400).json({ error: 'The entry list does not match this day.' });
+  }
+  const orderedVisible = ids.map((id) => visibleById.get(id));
+  let visibleIndex = 0;
+  const reordered = allEntries.map((entry) => {
+    if (!user.is_admin && entry.admin_only) return entry;
+    return orderedVisible[visibleIndex++];
+  });
+  const updateOrder = db.prepare('UPDATE entries SET entry_order = ? WHERE id = ?');
+  db.transaction(() => {
+    reordered.forEach((entry, index) => updateOrder.run(index, entry.id));
+  })();
+  res.json({ ok: true });
 });
 
 // JSON description of a single entry, used by the calendar popup.
@@ -481,10 +527,12 @@ app.post('/entries/:id/update', requireAuth, (req, res) => {
   const editableByAll = canChangeSharing(req.session.user, entry) ? data.editableByAll : entry.editable_by_all;
   // Only admins may change the admin-only visibility flag.
   const adminOnly = req.session.user.is_admin ? data.adminOnly : entry.admin_only;
+  const dateChanged = data.year !== entry.year || data.month !== entry.month || data.day !== entry.day;
+  const entryOrder = dateChanged ? nextEntryOrder(data.year, data.month, data.day) : entry.entry_order;
   db.prepare(
-    `UPDATE entries SET category_id = ?, year = ?, month = ?, day = ?, title = ?, body = ?, editable_by_all = ?, admin_only = ?,
+    `UPDATE entries SET category_id = ?, year = ?, month = ?, day = ?, title = ?, body = ?, editable_by_all = ?, admin_only = ?, entry_order = ?,
      updated_at = datetime('now') WHERE id = ?`
-  ).run(data.categoryId, data.year, data.month, data.day, data.title, data.body, editableByAll, adminOnly, id);
+  ).run(data.categoryId, data.year, data.month, data.day, data.title, data.body, editableByAll, adminOnly, entryOrder, id);
   res.redirect(calendarUrl(data.year, data.month, data.day) + `&msg=${encodeURIComponent('Entry updated.')}`);
 });
 
