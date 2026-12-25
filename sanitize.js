@@ -1,7 +1,7 @@
 const sanitizeHtml = require('sanitize-html');
 
 const ALLOWED_TAGS = [
-  'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'br', 'hr',
+  'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'sup', 'sub', 'br', 'hr',
   'p', 'div', 'span', 'blockquote',
   'ul', 'ol', 'li',
   'h1', 'h2', 'h3', 'h4',
