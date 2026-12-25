@@ -212,8 +212,8 @@ input[type="color"] { width: 48px; height: 36px; padding: 2px; border: 1px solid
   padding: 2px 10px;
   vertical-align: middle;
 }
-.week-grid .cell { min-height: 150px; }
-.daynum-row { display: flex; align-items: center; gap: 6px; }
+.week-grid .cell { height: 150px; min-height: 150px; }
+.daynum-row { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .cellmonth { font-size: 12px; color: var(--muted); }
 
 .jump {
@@ -251,12 +251,14 @@ input[type="color"] { width: 48px; height: 36px; padding: 2px; border: 1px solid
   background: var(--white);
   border: 1px solid var(--beige-dark);
   border-radius: 4px;
+  height: 118px;
   min-height: 118px;
   padding: 6px;
   display: flex;
   flex-direction: column;
   gap: 4px;
   position: relative;
+  overflow: hidden;
 }
 
 .add-btn {
@@ -350,10 +352,27 @@ input[type="color"] { width: 48px; height: 36px; padding: 2px; border: 1px solid
 }
 .daynum:hover { background: var(--copper); color: var(--white); }
 
-.entries { display: flex; flex-direction: column; gap: 3px; overflow: hidden; }
+.entries {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  direction: rtl;
+  scrollbar-width: thin;
+  scrollbar-color: var(--red) var(--beige);
+}
+.entries > * { direction: ltr; }
+.entries::-webkit-scrollbar { width: 7px; }
+.entries::-webkit-scrollbar-track { background: var(--beige); }
+.entries::-webkit-scrollbar-thumb { background: var(--red); border-radius: 4px; }
+.entries::-webkit-scrollbar-thumb:hover { background: var(--red-dark); }
 
 .entry {
   display: flex;
+  flex-shrink: 0;
   align-items: baseline;
   gap: 5px;
   background: var(--white);
@@ -395,8 +414,6 @@ input[type="color"] { width: 48px; height: 36px; padding: 2px; border: 1px solid
   background: var(--cat, var(--copper));
   flex-shrink: 0;
 }
-
-.more { font-size: 12px; }
 
 .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 

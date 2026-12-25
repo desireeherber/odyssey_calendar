@@ -1,4 +1,19 @@
 (function () {
+  document.querySelectorAll('.cell:not(.filler)').forEach(function (cell) {
+    const entries = cell.querySelector('.entries');
+    if (!entries) return;
+    cell.addEventListener('wheel', function (ev) {
+      if (ev.ctrlKey || !ev.deltaY || entries.scrollHeight <= entries.clientHeight) return;
+      const unit = ev.deltaMode === 1 ? 16 : (ev.deltaMode === 2 ? entries.clientHeight : 1);
+      const delta = ev.deltaY * unit;
+      const atTop = entries.scrollTop <= 0;
+      const atBottom = entries.scrollTop + entries.clientHeight >= entries.scrollHeight - 1;
+      if ((delta < 0 && atTop) || (delta > 0 && atBottom)) return;
+      ev.preventDefault();
+      entries.scrollTop += delta;
+    }, { passive: false });
+  });
+
   const overlay = document.getElementById('entry-modal');
   if (!overlay) return;
 
