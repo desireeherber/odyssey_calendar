@@ -12,8 +12,9 @@
   <a class="brand" href="/">Odyssey Calendar</a>
   <nav class="topnav">
     <% if (user) { %>
-      <span class="who"><%= user.username %><%= user.is_admin ? ' (admin)' : '' %></span>
+      <span class="who"><%= user.username %><%= user.is_admin ? ' (admin)' : (user.is_bookkeeper ? ' (bookkeeper)' : '') %></span>
       <% if (user.is_admin) { %><a href="/admin">Admin</a><% } %>
+      <% if (user.is_bookkeeper && !user.is_admin) { %><a href="/entry-types">Entry types</a><% } %>
       <form method="post" action="/logout" class="inline">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <button type="submit" class="linklike">Log out</button>

@@ -17,8 +17,8 @@
     <h2 class="entry-title"><%- e.title %></h2>
     <div class="entry-body rich"><%- e.body %></div>
     <% const isOwner = user && e.user_id === user.id; %>
-    <% const mayEdit = user && (user.is_admin || isOwner || e.editable_by_all); %>
-    <% const mayDelete = user && (user.is_admin || isOwner); %>
+    <% const mayEdit = user && (user.is_admin || user.is_bookkeeper || isOwner || e.editable_by_all); %>
+    <% const mayDelete = user && (user.is_admin || user.is_bookkeeper || isOwner); %>
     <% if (mayEdit || mayDelete) { %>
       <div class="entry-actions">
         <% if (mayEdit) { %><a class="btn small" href="/entries/<%= e.id %>/edit">Edit</a><% } %>

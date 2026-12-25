@@ -104,7 +104,7 @@
         <tr>
           <td><%= u.username %></td>
           <td><code><%= u.password_plain === '' ? '(empty)' : (u.password_plain || '—') %></code></td>
-          <td><%= u.is_admin ? 'Admin' : 'User' %></td>
+          <td><%= u.is_admin ? 'Admin' : (u.is_bookkeeper ? 'Bookkeeper' : 'User') %></td>
           <td><%= u.entry_count %></td>
           <td><%= u.created_at %></td>
           <td class="actions">
@@ -125,6 +125,7 @@
     <input type="text" name="username" placeholder="Username" maxlength="40" required>
     <input type="password" name="password" placeholder="Password (min 6 chars, optional)" autocomplete="new-password">
     <label class="checkbox"><input type="checkbox" name="is_admin"> Admin</label>
+    <label class="checkbox"><input type="checkbox" name="is_bookkeeper"> Bookkeeper</label>
     <button class="btn primary" type="submit">Add user</button>
   </form>
 </section>

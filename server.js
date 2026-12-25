@@ -57,6 +57,24 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+// Admins and bookkeepers may create entry types; bookkeepers get their own
+// page for this since the admin panel stays admin-only.
+function requireEntryTypeManager(req, res, next) {
+  if (!req.session.user) return res.redirect('/login');
+  if (!req.session.user.is_admin && !req.session.user.is_bookkeeper) {
+    return res.status(403).send('Only admins and bookkeepers can create entry types.');
+  }
+  next();
+}
+
+function validateCategoryInput(body) {
+  const name = String(body.name || '').trim().slice(0, 60);
+  const color = String(body.color || '');
+  if (!name) return { error: 'Entry type name is required.' };
+  if (!/^#[0-9a-fA-F]{6}$/.test(color)) return { error: 'Color must be a hex value like #b87333.' };
+  return { name, color };
+}
+
 function intIn(value, min, max) {
   const n = Number.parseInt(value, 10);
   if (!Number.isInteger(n) || n < min || n > max) return null;
@@ -90,11 +108,11 @@ function loadEntry(id) {
 }
 
 function canEditEntry(user, entry) {
-  return user.is_admin || entry.user_id === user.id || !!entry.editable_by_all;
+  return user.is_admin || user.is_bookkeeper || entry.user_id === user.id || !!entry.editable_by_all;
 }
 
 function canDeleteEntry(user, entry) {
-  return user.is_admin || entry.user_id === user.id;
+  return user.is_admin || user.is_bookkeeper || entry.user_id === user.id;
 }
 
 function canChangeSharing(user, entry) {
@@ -200,7 +218,12 @@ app.post('/login', (req, res) => {
   }
   req.session.regenerate((err) => {
     if (err) return res.status(500).send('Session error.');
-    req.session.user = { id: user.id, username: user.username, is_admin: !!user.is_admin };
+    req.session.user = {
+      id: user.id,
+      username: user.username,
+      is_admin: !!user.is_admin,
+      is_bookkeeper: !!user.is_bookkeeper,
+    };
     res.redirect('/');
   });
 });
@@ -479,7 +502,7 @@ app.post('/entries/:id/delete', requireAuth, (req, res) => {
 
 app.get('/admin', requireAdmin, (req, res) => {
   const users = db.prepare(`
-    SELECT u.id, u.username, u.password_plain, u.is_admin, u.created_at, COUNT(e.id) AS entry_count
+    SELECT u.id, u.username, u.password_plain, u.is_admin, u.is_bookkeeper, u.created_at, COUNT(e.id) AS entry_count
     FROM users u LEFT JOIN entries e ON e.user_id = u.id
     GROUP BY u.id ORDER BY u.username
   `).all();
@@ -531,15 +554,35 @@ app.post('/admin/months', requireAdmin, (req, res) => {
 });
 
 app.post('/admin/categories', requireAdmin, (req, res) => {
-  const name = String(req.body.name || '').trim().slice(0, 60);
-  const color = String(req.body.color || '');
-  if (!name) return res.status(400).send('Category name is required.');
-  if (!/^#[0-9a-fA-F]{6}$/.test(color)) return res.status(400).send('Color must be a hex value like #b87333.');
+  const parsed = validateCategoryInput(req.body);
+  if (parsed.error) return res.status(400).send(parsed.error);
   try {
-    db.prepare('INSERT INTO categories (name, color) VALUES (?, ?)').run(name, color);
-    res.redirect(`/admin?msg=${encodeURIComponent(`Category "${name}" created.`)}`);
+    db.prepare('INSERT INTO categories (name, color) VALUES (?, ?)').run(parsed.name, parsed.color);
+    res.redirect(`/admin?msg=${encodeURIComponent(`Category "${parsed.name}" created.`)}`);
   } catch {
     res.status(400).send('A category with that name already exists.');
+  }
+});
+
+// ---------- Entry types (admins and bookkeepers) ----------
+
+app.get('/entry-types', requireEntryTypeManager, (req, res) => {
+  const categories = db.prepare(`
+    SELECT c.*, COUNT(e.id) AS entry_count
+    FROM categories c LEFT JOIN entries e ON e.category_id = c.id
+    GROUP BY c.id ORDER BY c.name
+  `).all();
+  res.render('entry-types', { categories });
+});
+
+app.post('/entry-types', requireEntryTypeManager, (req, res) => {
+  const parsed = validateCategoryInput(req.body);
+  if (parsed.error) return res.status(400).send(parsed.error);
+  try {
+    db.prepare('INSERT INTO categories (name, color) VALUES (?, ?)').run(parsed.name, parsed.color);
+    res.redirect(`/entry-types?msg=${encodeURIComponent(`Entry type "${parsed.name}" created.`)}`);
+  } catch {
+    res.status(400).send('An entry type with that name already exists.');
   }
 });
 
@@ -582,6 +625,7 @@ app.post('/admin/users', requireAdmin, (req, res) => {
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
   const isAdmin = req.body.is_admin === 'on' ? 1 : 0;
+  const isBookkeeper = req.body.is_bookkeeper === 'on' ? 1 : 0;
   if (!/^[A-Za-z0-9_.-]{2,40}$/.test(username)) {
     return res.status(400).send('Username must be 2-40 characters: letters, numbers, dot, dash, underscore.');
   }
@@ -591,8 +635,8 @@ app.post('/admin/users', requireAdmin, (req, res) => {
     return res.status(400).send('Password must be at least 6 characters (or leave it empty for an empty password).');
   }
   try {
-    db.prepare('INSERT INTO users (username, password_hash, password_plain, is_admin) VALUES (?, ?, ?, ?)')
-      .run(username, bcrypt.hashSync(password, 10), password, isAdmin);
+    db.prepare('INSERT INTO users (username, password_hash, password_plain, is_admin, is_bookkeeper) VALUES (?, ?, ?, ?, ?)')
+      .run(username, bcrypt.hashSync(password, 10), password, isAdmin, isBookkeeper);
     const note = password ? '' : ' (empty password)';
     res.redirect(`/admin?msg=${encodeURIComponent(`User "${username}" created.${note}`)}`);
   } catch {
@@ -602,7 +646,7 @@ app.post('/admin/users', requireAdmin, (req, res) => {
 
 app.get('/admin/users/:id/edit', requireAdmin, (req, res) => {
   const id = intIn(req.params.id, 1, 1000000000) || -1;
-  const target = db.prepare('SELECT id, username, password_plain, is_admin FROM users WHERE id = ?').get(id);
+  const target = db.prepare('SELECT id, username, password_plain, is_admin, is_bookkeeper FROM users WHERE id = ?').get(id);
   if (!target) return res.status(404).send('User not found.');
   res.render('user-edit', { target });
 });
@@ -614,6 +658,7 @@ app.post('/admin/users/:id/update', requireAdmin, (req, res) => {
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
   const isAdmin = req.body.is_admin === 'on' ? 1 : 0;
+  const isBookkeeper = req.body.is_bookkeeper === 'on' ? 1 : 0;
   if (!/^[A-Za-z0-9_.-]{2,40}$/.test(username)) {
     return res.status(400).send('Username must be 2-40 characters: letters, numbers, dot, dash, underscore.');
   }
@@ -625,10 +670,10 @@ app.post('/admin/users/:id/update', requireAdmin, (req, res) => {
   }
   try {
     if (password) {
-      db.prepare('UPDATE users SET username = ?, password_hash = ?, password_plain = ?, is_admin = ? WHERE id = ?')
-        .run(username, bcrypt.hashSync(password, 10), password, isAdmin, id);
+      db.prepare('UPDATE users SET username = ?, password_hash = ?, password_plain = ?, is_admin = ?, is_bookkeeper = ? WHERE id = ?')
+        .run(username, bcrypt.hashSync(password, 10), password, isAdmin, isBookkeeper, id);
     } else {
-      db.prepare('UPDATE users SET username = ?, is_admin = ? WHERE id = ?').run(username, isAdmin, id);
+      db.prepare('UPDATE users SET username = ?, is_admin = ?, is_bookkeeper = ? WHERE id = ?').run(username, isAdmin, isBookkeeper, id);
     }
   } catch {
     return res.status(400).send('A user with that name already exists.');
@@ -636,6 +681,7 @@ app.post('/admin/users/:id/update', requireAdmin, (req, res) => {
   if (id === req.session.user.id) {
     req.session.user.username = username;
     req.session.user.is_admin = !!isAdmin;
+    req.session.user.is_bookkeeper = !!isBookkeeper;
   }
   res.redirect(`/admin?msg=${encodeURIComponent(`User "${username}" updated.`)}`);
 });
