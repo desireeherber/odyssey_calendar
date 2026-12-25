@@ -398,6 +398,19 @@ input[type="color"] { width: 48px; height: 36px; padding: 2px; border: 1px solid
 }
 .entries-scrollbar-thumb:active { cursor: grabbing; }
 
+.cell:not(.filler) { cursor: pointer; }
+.cell.expanded {
+  height: auto;
+  min-height: 118px;
+  overflow: visible;
+  z-index: 5;
+  box-shadow: 0 4px 14px rgba(58, 44, 34, 0.25);
+}
+.week-grid .cell.expanded { min-height: 150px; }
+.cell.expanded .entries-shell { flex: none; }
+.cell.expanded .entries { flex: none; overflow: visible; padding-right: 0; }
+.cell.expanded .entries-scrollbar { display: none; }
+
 .entry {
   display: flex;
   flex-shrink: 0;
