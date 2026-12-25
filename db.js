@@ -80,7 +80,7 @@ if (!entryColumns.includes('admin_only')) {
 const DEFAULT_MONTHS = [
   'Monat des Neubeginns',
   'Monat der Stille',
-  'Monat der Schneeschmelze',
+  'Monat der Winde',
   'Monat des Erwachens',
   'Monat der Blüten',
   'Monat des Schaffens',
