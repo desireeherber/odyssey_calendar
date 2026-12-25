@@ -1,0 +1,21 @@
+<section class="month-block">
+  <h2 class="month-title"><%= m.name %> <span class="year"><%= m.year %></span> <span class="era" data-era="Dawn Age" aria-label="Dawn Age">DA</span><% if (current) { %> <span class="current-badge">current</span><% } %></h2>
+  <div class="calendar-scroll">
+    <div class="weekdays">
+      <% weekdayNames.forEach((name, i) => { %>
+        <div class="weekday <%= i === 6 ? 'seventh' : '' %>"><%= name %></div>
+      <% }) %>
+    </div>
+    <div class="grid">
+      <% for (let i = 0; i < m.leading; i++) { %><div class="cell filler"></div><% } %>
+      <% m.days.forEach((d) => { %>
+        <div class="cell <%= d.seventh ? 'seventh' : '' %> <%= d.isToday ? 'today' : '' %>">
+          <% if (user) { %><a class="add-btn" href="/day?year=<%= m.year %>&month=<%= m.month %>&day=<%= d.day %>#add" title="Add entry">+</a><% } %>
+          <a class="daynum" href="/day?year=<%= m.year %>&month=<%= m.month %>&day=<%= d.day %>"><%= d.day %></a>
+          <%- include('cell-entries', { entries: d.entries, date: { year: m.year, month: m.month, day: d.day } }) %>
+        </div>
+      <% }) %>
+      <% for (let i = 0; i < m.fillers; i++) { %><div class="cell filler"></div><% } %>
+    </div>
+  </div>
+</section>

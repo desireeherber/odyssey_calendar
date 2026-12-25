@@ -19,6 +19,45 @@
 </section>
 
 <section class="card">
+  <h2>Weekday names</h2>
+  <p class="muted">Weekdays run in one continuous cycle across all months. The seventh name is the highlighted rest day. All seven are required.</p>
+  <form method="post" action="/admin/weekdays">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="month-grid">
+      <% weekdayNames.forEach((name, i) => { %>
+        <div class="field">
+          <label class="field-label" for="weekday_<%= i + 1 %>">Weekday <%= i + 1 %></label>
+          <input type="text" id="weekday_<%= i + 1 %>" name="weekday_<%= i + 1 %>" value="<%= name %>" maxlength="60" required>
+        </div>
+      <% }) %>
+    </div>
+    <button class="btn primary" type="submit">Save weekday names</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Current date</h2>
+  <p class="muted">Shown as "Today" at the top of the calendar. The calendar opens on this month by default. This is set manually and does not follow the server's real clock.</p>
+  <form method="post" action="/admin/current-date" class="inline-form">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label>Year
+      <input type="number" name="year" value="<%= currentDate.year %>" required>
+    </label>
+    <label>Month
+      <select name="month">
+        <% monthNames.forEach((name, i) => { %>
+          <option value="<%= i + 1 %>" <%= (i + 1) === currentDate.month ? 'selected' : '' %>><%= name %></option>
+        <% }) %>
+      </select>
+    </label>
+    <label>Day
+      <input type="number" name="day" min="1" max="30" value="<%= currentDate.day %>" required>
+    </label>
+    <button class="btn primary" type="submit">Save current date</button>
+  </form>
+</section>
+
+<section class="card">
   <h2>Categories</h2>
   <p class="muted">Entries are color-coded by category. A category can only be deleted while it has no entries.</p>
   <table class="admin-table">
@@ -29,7 +68,8 @@
           <td><span class="swatch" style="background:<%= c.color %>"></span> <code><%= c.color %></code></td>
           <td><%= c.name %></td>
           <td><%= c.entry_count %></td>
-          <td>
+          <td class="actions">
+            <a class="btn small" href="/admin/categories/<%= c.id %>/edit">Edit</a>
             <form method="post" action="/admin/categories/<%= c.id %>/delete" class="inline" onsubmit="return confirm('Delete category <%= c.name %>?')">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
               <button type="submit" class="btn small danger">Delete</button>
@@ -39,27 +79,36 @@
       <% }) %>
     </tbody>
   </table>
-  <form method="post" action="/admin/categories" class="inline-form">
+  <h3>Add a new entry type</h3>
+  <form method="post" action="/admin/categories">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <input type="text" name="name" placeholder="New category name" maxlength="60" required>
-    <input type="color" name="color" value="#b87333" title="Category color" required>
+    <div class="field">
+      <label class="field-label" for="new-category-name">Name</label>
+      <input type="text" id="new-category-name" name="name" placeholder="New category name" maxlength="60" required>
+    </div>
+    <div class="field">
+      <label class="field-label">Color</label>
+      <%- include('partials/colorpicker', { field: 'color', value: '#b87333' }) %>
+    </div>
     <button class="btn primary" type="submit">Add category</button>
   </form>
 </section>
 
 <section class="card">
-  <h2>Users</h2>
-  <p class="muted">Users can create entries and edit or delete their own. Admins can moderate everything. Deleting a user reassigns their entries to you.</p>
+  <h2>User Registry</h2>
+  <p class="muted">Passwords are stored in readable form so they can be shown here — anyone with admin or database access can read them. "(empty)" means the user logs in with an empty password. Users can create entries and edit or delete their own. Admins can moderate everything. Deleting a user reassigns their entries to you.</p>
   <table class="admin-table">
-    <thead><tr><th>Username</th><th>Role</th><th>Entries</th><th>Created</th><th></th></tr></thead>
+    <thead><tr><th>Username</th><th>Password</th><th>Role</th><th>Entries</th><th>Created</th><th></th></tr></thead>
     <tbody>
       <% users.forEach((u) => { %>
         <tr>
           <td><%= u.username %></td>
-          <td><%= u.is_admin ? 'Admin' : 'User' %></td>
+          <td><code><%= u.password_plain === '' ? '(empty)' : (u.password_plain || '—') %></code></td>
+          <td><%= u.is_admin ? 'Admin' : (u.is_bookkeeper ? 'Bookkeeper' : 'User') %></td>
           <td><%= u.entry_count %></td>
           <td><%= u.created_at %></td>
-          <td>
+          <td class="actions">
+            <a class="btn small" href="/admin/users/<%= u.id %>/edit">Edit</a>
             <% if (u.id !== user.id) { %>
               <form method="post" action="/admin/users/<%= u.id %>/delete" class="inline" onsubmit="return confirm('Delete user <%= u.username %>? Their entries will be reassigned to you.')">
                 <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -74,9 +123,11 @@
   <form method="post" action="/admin/users" class="inline-form">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <input type="text" name="username" placeholder="Username" maxlength="40" required>
-    <input type="password" name="password" placeholder="Password (min 6 chars)" required autocomplete="new-password">
+    <input type="password" name="password" placeholder="Password (min 6 chars, optional)" autocomplete="new-password">
     <label class="checkbox"><input type="checkbox" name="is_admin"> Admin</label>
+    <label class="checkbox"><input type="checkbox" name="is_bookkeeper"> Bookkeeper</label>
     <button class="btn primary" type="submit">Add user</button>
   </form>
 </section>
+<script src="/colorpicker.js"></script>
 <%- include('partials/foot') %>

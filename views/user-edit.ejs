@@ -1,0 +1,23 @@
+<%- include('partials/head', { title: 'Edit user' }) %>
+<p><a href="/admin">&larr; Back to admin</a></p>
+<h1>Edit user</h1>
+<section class="card">
+  <form method="post" action="/admin/users/<%= target.id %>/update">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="field">
+      <label class="field-label" for="username">Username</label>
+      <input type="text" id="username" name="username" value="<%= target.username %>" maxlength="40" required>
+    </div>
+    <div class="field">
+      <label class="field-label" for="password">New password</label>
+      <input type="password" id="password" name="password" placeholder="Leave blank to keep the current password" autocomplete="new-password">
+      <p class="muted">Current password: <code><%= target.password_plain || '—' %></code></p>
+    </div>
+    <div class="field">
+      <label class="checkbox"><input type="checkbox" name="is_admin" <%= target.is_admin ? 'checked' : '' %>> Admin</label>
+      <label class="checkbox"><input type="checkbox" name="is_bookkeeper" <%= target.is_bookkeeper ? 'checked' : '' %>> Bookkeeper</label>
+    </div>
+    <button class="btn primary" type="submit">Save changes</button>
+  </form>
+</section>
+<%- include('partials/foot') %>

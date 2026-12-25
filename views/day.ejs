@@ -1,6 +1,6 @@
 <%- include('partials/head', { title: monthName + ' ' + day + ', ' + year }) %>
 <p><a href="/?year=<%= year %>&month=<%= month %>">&larr; Back to <%= monthName %> <%= year %></a></p>
-<h1><%= monthName %> <%= day %>, <span class="year"><%= year %></span></h1>
+<h1><%= weekdayName %>, <%= monthName %> <%= day %>, <span class="year"><%= year %></span> <span class="era" data-era="Dawn Age" aria-label="Dawn Age">DA</span></h1>
 
 <% if (!entries.length) { %>
   <p class="muted">No entries on this day yet.</p>
@@ -11,22 +11,43 @@
     <header class="entry-head">
       <span class="chip" style="--cat:<%= e.category_color %>"><span class="dot"></span><%= e.category_name %></span>
       <span class="muted">by <%= e.author %></span>
+      <% if (e.editable_by_all) { %><span class="shared-badge">editable by all</span><% } %>
+      <% if (e.admin_only) { %><span class="shared-badge">admins only</span><% } %>
     </header>
     <h2 class="entry-title"><%- e.title %></h2>
     <div class="entry-body rich"><%- e.body %></div>
-    <% if (user.is_admin || e.user_id === user.id) { %>
+    <% const isOwner = user && e.user_id === user.id; %>
+    <% const mayEdit = user && (user.is_admin || user.is_bookkeeper || isOwner || e.editable_by_all); %>
+    <% const mayDelete = user && (user.is_admin || user.is_bookkeeper || isOwner); %>
+    <% if (mayEdit || mayDelete) { %>
       <div class="entry-actions">
-        <a class="btn small" href="/entries/<%= e.id %>/edit">Edit</a>
-        <form method="post" action="/entries/<%= e.id %>/delete" class="inline" onsubmit="return confirm('Delete this entry?')">
-          <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <button type="submit" class="btn small danger">Delete</button>
-        </form>
+        <% if (mayEdit) { %><a class="btn small" href="/entries/<%= e.id %>/edit">Edit</a><% } %>
+        <% if (mayDelete) { %>
+          <form method="post" action="/entries/<%= e.id %>/delete" class="inline" onsubmit="return confirm('Delete this entry?')">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <button type="submit" class="btn small danger">Delete</button>
+          </form>
+        <% } %>
+        <% if (user && user.is_admin) { %>
+          <form method="post" action="/entries/<%= e.id %>/visibility" class="inline">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <input type="hidden" name="admin_only" value="<%= e.admin_only ? '0' : '1' %>">
+            <button type="submit" class="eye-btn" title="<%= e.admin_only ? 'Make visible to everyone' : 'Hide from non-admins' %>">
+              <%- include('partials/eye-icons', { adminOnly: !!e.admin_only }) %>
+            </button>
+          </form>
+        <% } %>
       </div>
     <% } %>
   </article>
 <% }) %>
 
+<% if (!user) { %>
 <section class="card">
+  <p><a href="/login">Log in</a> to create new entries or edit existing ones.</p>
+</section>
+<% } else { %>
+<section class="card" id="add">
   <h2>Add an entry</h2>
   <% if (!categories.length) { %>
     <p class="error">No categories exist yet. An admin must create one in the admin panel first.</p>
@@ -46,8 +67,17 @@
       </div>
       <%- include('partials/editor', { field: 'title', label: 'Title (shown in the calendar)', value: '' }) %>
       <%- include('partials/editor', { field: 'body', label: 'Text (shown when the day is selected)', value: '' }) %>
+      <div class="field">
+        <label class="checkbox"><input type="checkbox" name="editable_by_all"> Allow all users to edit this entry</label>
+      </div>
+      <% if (user.is_admin) { %>
+        <div class="field">
+          <label class="checkbox"><input type="checkbox" name="admin_only"> Only visible to admins</label>
+        </div>
+      <% } %>
       <button class="btn primary" type="submit">Save entry</button>
     </form>
   <% } %>
 </section>
+<% } %>
 <%- include('partials/foot') %>

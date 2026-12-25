@@ -1,0 +1,19 @@
+<%- include('partials/head', { title: 'Edit entry type' }) %>
+<p><a href="/admin">&larr; Back to admin</a></p>
+<h1>Edit entry type</h1>
+<section class="card">
+  <form method="post" action="/admin/categories/<%= category.id %>/update">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="field">
+      <label class="field-label" for="name">Name</label>
+      <input type="text" id="name" name="name" value="<%= category.name %>" maxlength="60" required>
+    </div>
+    <div class="field">
+      <label class="field-label">Color</label>
+      <%- include('partials/colorpicker', { field: 'color', value: category.color }) %>
+    </div>
+    <button class="btn primary" type="submit">Save changes</button>
+  </form>
+</section>
+<script src="/colorpicker.js"></script>
+<%- include('partials/foot') %>

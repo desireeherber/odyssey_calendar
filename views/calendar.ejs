@@ -1,49 +1,60 @@
-<%- include('partials/head', { title: monthName + ' ' + year }) %>
+<%- include('partials/head', { title: heading }) %>
+<nav class="modes" aria-label="View mode">
+  <a class="btn mode <%= view === 'week' ? 'active' : '' %>" href="/?view=week">Current week</a>
+  <a class="btn mode <%= view === 'month' ? 'active' : '' %>" href="/?view=month">Current month</a>
+  <a class="btn mode <%= view === '3month' ? 'active' : '' %>" href="/?view=3month">3 month view</a>
+</nav>
+
+<p class="today-line">Today: <strong><%= todayWeekdayName %>, <%= todayMonthName %> <%= today.day %>, <%= today.year %></strong></p>
+
 <div class="cal-head">
-  <a class="btn" href="/?year=<%= prev.year %>&month=<%= prev.month %>">&larr; Previous</a>
-  <h1><%= monthName %> <span class="year"><%= year %></span></h1>
-  <a class="btn" href="/?year=<%= next.year %>&month=<%= next.month %>">Next &rarr;</a>
+  <a class="btn arrow" href="<%= prevUrl %>" title="Back" aria-label="Back">&larr;</a>
+  <h1><%= heading %> <span class="era" data-era="Dawn Age" aria-label="Dawn Age">DA</span></h1>
+  <a class="btn arrow" href="<%= nextUrl %>" title="Forward" aria-label="Forward">&rarr;</a>
 </div>
 
-<form class="jump" method="get" action="/">
-  <label>Month
-    <select name="month">
-      <% monthNames.forEach((name, i) => { %>
-        <option value="<%= i + 1 %>" <%= (i + 1) === month ? 'selected' : '' %>><%= name %></option>
+<% if (view !== 'week') { %>
+  <form class="jump" method="get" action="/">
+    <input type="hidden" name="view" value="<%= view %>">
+    <label>Month
+      <select name="month">
+        <% monthNames.forEach((name, i) => { %>
+          <option value="<%= i + 1 %>" <%= (i + 1) === jumpMonth ? 'selected' : '' %>><%= name %></option>
+        <% }) %>
+      </select>
+    </label>
+    <label>Year
+      <input type="number" name="year" value="<%= jumpYear %>" required>
+    </label>
+    <button class="btn" type="submit">Go</button>
+  </form>
+<% } %>
+
+<% if (view === 'week') { %>
+  <div class="calendar-scroll">
+    <div class="weekdays">
+      <% weekdayNames.forEach((name, i) => { %>
+        <div class="weekday <%= i === 6 ? 'seventh' : '' %>"><%= name %></div>
       <% }) %>
-    </select>
-  </label>
-  <label>Year
-    <input type="number" name="year" value="<%= year %>" required>
-  </label>
-  <button class="btn" type="submit">Go</button>
-</form>
-
-<div class="calendar-scroll">
-  <div class="weekdays">
-    <% for (let i = 1; i <= 7; i++) { %>
-      <div class="weekday <%= i === 7 ? 'seventh' : '' %>">Day <%= i %></div>
-    <% } %>
-  </div>
-  <div class="grid">
-    <% days.forEach((d) => { %>
-      <div class="cell <%= d.seventh ? 'seventh' : '' %> <%= (d.day === today.day && month === today.month && year === today.year) ? 'today' : '' %>">
-        <a class="daynum" href="/day?year=<%= year %>&month=<%= month %>&day=<%= d.day %>"><%= d.day %></a>
-        <div class="entries">
-          <% d.entries.slice(0, 4).forEach((e) => { %>
-            <a class="entry" href="/day?year=<%= year %>&month=<%= month %>&day=<%= d.day %>#entry-<%= e.id %>" style="--cat:<%= e.category_color %>" title="<%= e.category_name %>">
-              <span class="dot"></span><span class="etitle"><%- e.title %></span>
-            </a>
-          <% }) %>
-          <% if (d.entries.length > 4) { %>
-            <a class="more" href="/day?year=<%= year %>&month=<%= month %>&day=<%= d.day %>">+<%= d.entries.length - 4 %> more</a>
-          <% } %>
+    </div>
+    <div class="grid week-grid">
+      <% week.days.forEach((d) => { %>
+        <div class="cell <%= d.seventh ? 'seventh' : '' %> <%= d.isToday ? 'today' : '' %>">
+          <% if (user) { %><a class="add-btn" href="/day?year=<%= d.date.year %>&month=<%= d.date.month %>&day=<%= d.date.day %>#add" title="Add entry">+</a><% } %>
+          <div class="daynum-row">
+            <a class="daynum" href="/day?year=<%= d.date.year %>&month=<%= d.date.month %>&day=<%= d.date.day %>"><%= d.date.day %></a>
+            <% if (week.spansMonths) { %><span class="cellmonth"><%= d.monthName %></span><% } %>
+          </div>
+          <%- include('partials/cell-entries', { entries: d.entries, date: d.date }) %>
         </div>
-      </div>
-    <% }) %>
-    <% for (let i = 0; i < fillers; i++) { %><div class="cell filler"></div><% } %>
+      <% }) %>
+    </div>
   </div>
-</div>
+<% } else { %>
+  <% months.forEach((m, i) => { %>
+    <%- include('partials/month-grid', { m, current: view === '3month' && i === 1, weekdayNames }) %>
+  <% }) %>
+<% } %>
 
 <% if (categories.length) { %>
   <div class="legend">
@@ -52,4 +63,29 @@
     <% }) %>
   </div>
 <% } %>
+
+<div class="modal-overlay" id="entry-modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-label="Entry description">
+    <button type="button" class="modal-close" id="modal-close" aria-label="Close">&times;</button>
+    <header class="entry-head">
+      <span class="chip" id="modal-category"><span class="dot"></span><span id="modal-category-name"></span></span>
+      <span class="muted" id="modal-meta"></span>
+      <button type="button" class="eye-btn" id="modal-visibility" hidden>
+        <%- include('partials/eye-icons', { adminOnly: false }) %>
+      </button>
+    </header>
+    <h2 class="entry-title" id="modal-title"></h2>
+    <div class="entry-body rich" id="modal-body"></div>
+    <div class="entry-actions" id="modal-actions" hidden>
+      <a class="btn small" id="modal-edit" href="#">Edit</a>
+      <form method="post" id="modal-delete-form" class="inline" onsubmit="return confirm('Delete this entry?')">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button type="submit" class="btn small danger">Delete</button>
+      </form>
+    </div>
+  </div>
+</div>
+<script src="/calendar.js"></script>
+<script src="/reorder.js"></script>
+<script src="/tile-expand.js"></script>
 <%- include('partials/foot') %>

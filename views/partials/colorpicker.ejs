@@ -1,0 +1,11 @@
+<div class="colorpicker" data-colorpicker>
+  <canvas class="cp-wheel" width="180" height="180" aria-label="Color wheel"></canvas>
+  <div class="cp-controls">
+    <label class="cp-slider-label">Brightness
+      <input type="range" class="cp-value" min="0" max="100" value="100">
+    </label>
+    <label class="cp-hex-label">Hex code
+      <input type="text" class="cp-hex" name="<%= field %>" value="<%= value %>" pattern="#[0-9a-fA-F]{6}" maxlength="7" required>
+    </label>
+  </div>
+</div>

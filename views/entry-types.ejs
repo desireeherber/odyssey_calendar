@@ -1,0 +1,36 @@
+<%- include('partials/head', { title: 'Entry types' }) %>
+<h1>Entry types</h1>
+
+<section class="card">
+  <h2>Existing entry types</h2>
+  <table class="admin-table">
+    <thead><tr><th>Color</th><th>Name</th><th>Entries</th></tr></thead>
+    <tbody>
+      <% categories.forEach((c) => { %>
+        <tr>
+          <td><span class="swatch" style="background:<%= c.color %>"></span> <code><%= c.color %></code></td>
+          <td><%= c.name %></td>
+          <td><%= c.entry_count %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>Add a new entry type</h2>
+  <form method="post" action="/entry-types">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="field">
+      <label class="field-label" for="name">Name</label>
+      <input type="text" id="name" name="name" maxlength="60" required>
+    </div>
+    <div class="field">
+      <label class="field-label">Color</label>
+      <%- include('partials/colorpicker', { field: 'color', value: '#b87333' }) %>
+    </div>
+    <button class="btn primary" type="submit">Add entry type</button>
+  </form>
+</section>
+<script src="/colorpicker.js"></script>
+<%- include('partials/foot') %>

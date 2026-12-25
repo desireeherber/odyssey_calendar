@@ -4,16 +4,61 @@
     const input = root.querySelector('input[type="hidden"]');
     const sync = function () { input.value = area.innerHTML; };
 
+    // Remember the selection so toolbar controls (dropdowns, color input)
+    // don't lose it when they take focus away from the editable area.
+    let savedRange = null;
+    function saveSelection() {
+      const sel = window.getSelection();
+      if (sel.rangeCount && area.contains(sel.anchorNode)) {
+        savedRange = sel.getRangeAt(0).cloneRange();
+      }
+    }
+    function restoreSelection() {
+      area.focus();
+      if (savedRange) {
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(savedRange);
+      }
+    }
+    function exec(cmd, value) {
+      restoreSelection();
+      document.execCommand(cmd, false, value === undefined ? null : value);
+      sync();
+      saveSelection();
+    }
+
     area.addEventListener('input', sync);
+    area.addEventListener('keyup', saveSelection);
+    area.addEventListener('mouseup', saveSelection);
     const form = root.closest('form');
     if (form) form.addEventListener('submit', sync);
     sync();
 
     root.querySelectorAll('button[data-cmd]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        area.focus();
-        document.execCommand(btn.dataset.cmd, false, btn.dataset.value || null);
-        sync();
+        exec(btn.dataset.cmd, btn.dataset.value || null);
+      });
+    });
+
+    root.querySelectorAll('select[data-cmd]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        if (!sel.value) return;
+        exec(sel.dataset.cmd, sel.value);
+        sel.selectedIndex = 0;
+      });
+    });
+
+    const colorInput = root.querySelector('input[data-cmd-color]');
+    if (colorInput) {
+      colorInput.addEventListener('input', function () {
+        exec('foreColor', colorInput.value);
+      });
+    }
+
+    root.querySelectorAll('button[data-color]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        exec('foreColor', btn.dataset.color);
       });
     });
 
@@ -35,9 +80,7 @@
           html += '</tr>';
         }
         html += '</tbody></table><p><br></p>';
-        area.focus();
-        document.execCommand('insertHTML', false, html);
-        sync();
+        exec('insertHTML', html);
       });
     }
   }

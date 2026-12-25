@@ -4,9 +4,18 @@
 <section class="card">
   <form method="post" action="/entries/<%= entry.id %>/update">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
-    <input type="hidden" name="year" value="<%= entry.year %>">
-    <input type="hidden" name="month" value="<%= entry.month %>">
-    <input type="hidden" name="day" value="<%= entry.day %>">
+    <div class="field">
+      <label class="field-label">Date (move the entry to another day, month or year)</label>
+      <div class="inline-form">
+        <input type="number" name="year" value="<%= entry.year %>" required aria-label="Year">
+        <select name="month" aria-label="Month">
+          <% monthNames.forEach((name, i) => { %>
+            <option value="<%= i + 1 %>" <%= (i + 1) === entry.month ? 'selected' : '' %>><%= name %></option>
+          <% }) %>
+        </select>
+        <input type="number" name="day" min="1" max="30" value="<%= entry.day %>" required aria-label="Day">
+      </div>
+    </div>
     <div class="field">
       <label class="field-label" for="category_id">Category</label>
       <select id="category_id" name="category_id" required>
@@ -17,7 +26,22 @@
     </div>
     <%- include('partials/editor', { field: 'title', label: 'Title (shown in the calendar)', value: entry.title }) %>
     <%- include('partials/editor', { field: 'body', label: 'Text (shown when the day is selected)', value: entry.body }) %>
-    <button class="btn primary" type="submit">Save changes</button>
+    <% if (canChangeSharing) { %>
+      <div class="field">
+        <label class="checkbox"><input type="checkbox" name="editable_by_all" <%= entry.editable_by_all ? 'checked' : '' %>> Allow all users to edit this entry</label>
+      </div>
+    <% } else { %>
+      <p class="muted">This entry is shared for editing. Only the creator or an admin can change that setting.</p>
+    <% } %>
+    <% if (user.is_admin) { %>
+      <div class="field">
+        <label class="checkbox"><input type="checkbox" name="admin_only" <%= entry.admin_only ? 'checked' : '' %>> Only visible to admins</label>
+      </div>
+    <% } %>
+    <div class="inline-form">
+      <button class="btn primary" type="submit">Save changes</button>
+      <a class="btn" href="/?year=<%= entry.year %>&month=<%= entry.month %>&day=<%= entry.day %>">Cancel</a>
+    </div>
   </form>
 </section>
 <%- include('partials/foot') %>
