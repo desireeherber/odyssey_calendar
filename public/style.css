@@ -352,26 +352,51 @@ input[type="color"] { width: 48px; height: 36px; padding: 2px; border: 1px solid
 }
 .daynum:hover { background: var(--copper); color: var(--white); }
 
+.entries-shell {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
 .entries {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 3px;
   min-height: 0;
+  padding-right: 18px;
   overflow-x: hidden;
   overflow-y: auto;
-  direction: ltr;
-  scrollbar-width: thin;
-  scrollbar-color: var(--red) var(--beige);
+  scrollbar-width: none;
 }
-.entries.has-overflow {
-  overflow-y: scroll;
-  scrollbar-gutter: stable;
+.entries::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.entries-scrollbar {
+  display: none;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  background: var(--beige);
+  border: 1px solid var(--beige-dark);
+  border-radius: 4px;
+  z-index: 2;
 }
-.entries::-webkit-scrollbar { width: 7px; }
-.entries::-webkit-scrollbar-track { background: var(--beige); }
-.entries::-webkit-scrollbar-thumb { background: var(--red); border-radius: 4px; }
-.entries::-webkit-scrollbar-thumb:hover { background: var(--red-dark); }
+.entries-shell.has-overflow .entries-scrollbar { display: block; }
+.entries-scrollbar-thumb {
+  position: absolute;
+  top: 0;
+  left: 2px;
+  right: 2px;
+  min-height: 24px;
+  background: var(--red);
+  border: 1px solid var(--red-dark);
+  border-radius: 4px;
+  cursor: grab;
+  touch-action: none;
+}
+.entries-scrollbar-thumb:active { cursor: grabbing; }
 
 .entry {
   display: flex;

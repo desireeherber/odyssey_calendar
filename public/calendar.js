@@ -1,12 +1,50 @@
 (function () {
   document.querySelectorAll('.cell:not(.filler)').forEach(function (cell) {
+    const shell = cell.querySelector('.entries-shell');
     const entries = cell.querySelector('.entries');
-    if (!entries) return;
-    const updateOverflow = function () {
-      entries.classList.toggle('has-overflow', entries.scrollHeight > entries.clientHeight);
+    const scrollbar = cell.querySelector('.entries-scrollbar');
+    const thumb = cell.querySelector('.entries-scrollbar-thumb');
+    if (!shell || !entries || !scrollbar || !thumb) return;
+    let dragging = false;
+    let dragOffset = 0;
+
+    const updateScrollbar = function () {
+      const overflow = entries.scrollHeight > entries.clientHeight;
+      shell.classList.toggle('has-overflow', overflow);
+      if (!overflow) return;
+      const trackHeight = scrollbar.clientHeight;
+      if (!trackHeight) return;
+      const thumbHeight = Math.min(trackHeight, Math.max(24, Math.round(trackHeight * entries.clientHeight / entries.scrollHeight)));
+      const maxThumbTop = Math.max(0, trackHeight - thumbHeight);
+      const maxScroll = entries.scrollHeight - entries.clientHeight;
+      const top = Math.max(0, Math.min(maxThumbTop, entries.scrollTop / maxScroll * maxThumbTop));
+      thumb.style.height = thumbHeight + 'px';
+      thumb.style.top = top + 'px';
     };
-    updateOverflow();
-    window.addEventListener('resize', updateOverflow);
+
+    updateScrollbar();
+    window.addEventListener('resize', updateScrollbar);
+    entries.addEventListener('scroll', updateScrollbar);
+
+    thumb.addEventListener('pointerdown', function (ev) {
+      ev.preventDefault();
+      dragging = true;
+      dragOffset = ev.clientY - thumb.getBoundingClientRect().top;
+      thumb.setPointerCapture(ev.pointerId);
+    });
+    thumb.addEventListener('pointermove', function (ev) {
+      if (!dragging) return;
+      const maxThumbTop = Math.max(0, scrollbar.clientHeight - thumb.offsetHeight);
+      const trackTop = scrollbar.getBoundingClientRect().top;
+      const top = Math.max(0, Math.min(maxThumbTop, ev.clientY - trackTop - dragOffset));
+      const maxScroll = entries.scrollHeight - entries.clientHeight;
+      entries.scrollTop = maxThumbTop ? top / maxThumbTop * maxScroll : 0;
+      updateScrollbar();
+    });
+    const stopDragging = function () { dragging = false; };
+    thumb.addEventListener('pointerup', stopDragging);
+    thumb.addEventListener('pointercancel', stopDragging);
+
     cell.addEventListener('wheel', function (ev) {
       if (ev.ctrlKey || !ev.deltaY || entries.scrollHeight <= entries.clientHeight) return;
       const unit = ev.deltaMode === 1 ? 16 : (ev.deltaMode === 2 ? entries.clientHeight : 1);
@@ -16,6 +54,7 @@
       if ((delta < 0 && atTop) || (delta > 0 && atBottom)) return;
       ev.preventDefault();
       entries.scrollTop += delta;
+      updateScrollbar();
     }, { passive: false });
   });
 
