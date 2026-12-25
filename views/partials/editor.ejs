@@ -6,8 +6,39 @@
       <button type="button" data-cmd="italic" title="Italic"><i>I</i></button>
       <button type="button" data-cmd="underline" title="Underline"><u>U</u></button>
       <button type="button" data-cmd="strikeThrough" title="Strikethrough"><s>S</s></button>
-      <button type="button" data-cmd="insertUnorderedList" title="Bulleted list">&bull; List</button>
-      <button type="button" data-cmd="insertOrderedList" title="Numbered list">1. List</button>
+      <select data-cmd="fontName" title="Font style">
+        <option value="">Font</option>
+        <option value="Georgia">Georgia</option>
+        <option value="Arial">Arial</option>
+        <option value="Verdana">Verdana</option>
+        <option value="Times New Roman">Times New Roman</option>
+        <option value="Courier New">Courier New</option>
+        <option value="Comic Sans MS">Comic Sans</option>
+      </select>
+      <select data-cmd="fontSize" title="Font size">
+        <option value="">Size</option>
+        <option value="1">Tiny</option>
+        <option value="2">Small</option>
+        <option value="3">Normal</option>
+        <option value="4">Large</option>
+        <option value="5">X-Large</option>
+        <option value="6">Huge</option>
+        <option value="7">Giant</option>
+      </select>
+      <input type="color" data-cmd-color value="#000000" title="Text color">
+      <span class="swatches" title="Preset colors">
+        <button type="button" data-color="#ff0000" style="background:#ff0000" title="Red"></button>
+        <button type="button" data-color="#ff8c00" style="background:#ff8c00" title="Orange"></button>
+        <button type="button" data-color="#ffd700" style="background:#ffd700" title="Yellow"></button>
+        <button type="button" data-color="#008000" style="background:#008000" title="Green"></button>
+        <button type="button" data-color="#0000ff" style="background:#0000ff" title="Blue"></button>
+        <button type="button" data-color="#4b0082" style="background:#4b0082" title="Indigo"></button>
+        <button type="button" data-color="#8f00ff" style="background:#8f00ff" title="Violet"></button>
+        <button type="button" data-color="#000000" style="background:#000000" title="Black"></button>
+        <button type="button" data-color="#ffffff" style="background:#ffffff" title="White"></button>
+      </span>
+      <button type="button" data-cmd="insertUnorderedList" title="Bulleted list">&bull; Bullets</button>
+      <button type="button" data-cmd="insertOrderedList" title="Numbered list">1. Numbered</button>
       <button type="button" data-cmd="formatBlock" data-value="blockquote" title="Quote">Quote</button>
       <button type="button" data-table title="Insert table">Table</button>
       <button type="button" data-cmd="removeFormat" title="Clear formatting">Clear</button>

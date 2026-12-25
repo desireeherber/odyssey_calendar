@@ -463,6 +463,35 @@ input[type="color"] { width: 48px; height: 36px; padding: 2px; border: 1px solid
   color: var(--ink);
 }
 .toolbar button:hover { background: var(--copper-light); border-color: var(--copper); }
+.toolbar select {
+  font: inherit;
+  font-size: 13px;
+  padding: 2px 4px;
+  border: 1px solid var(--beige-dark);
+  border-radius: 3px;
+  background: var(--white);
+  color: var(--ink);
+  max-width: 130px;
+}
+.toolbar input[type="color"] {
+  width: 32px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--beige-dark);
+  border-radius: 3px;
+  background: var(--white);
+  cursor: pointer;
+}
+.swatches { display: inline-flex; gap: 3px; align-items: center; }
+.swatches button {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--ink);
+  cursor: pointer;
+  padding: 0;
+}
+.swatches button[data-color="#ffffff"] { border-color: var(--muted); }
 .editor-area {
   min-height: 90px;
   padding: 10px;

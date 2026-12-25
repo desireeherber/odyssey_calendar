@@ -6,7 +6,7 @@ const ALLOWED_TAGS = [
   'ul', 'ol', 'li',
   'h1', 'h2', 'h3', 'h4',
   'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
-  'a',
+  'a', 'font',
 ];
 
 function cleanHtml(html) {
@@ -16,6 +16,9 @@ function cleanHtml(html) {
       a: ['href'],
       td: ['colspan', 'rowspan'],
       th: ['colspan', 'rowspan'],
+      // Font style/size/color produced by the editor toolbar. Attribute
+      // values are escaped by the sanitizer, so these cannot inject script.
+      font: ['face', 'size', 'color'],
     },
     allowedSchemes: ['http', 'https', 'mailto'],
   });
