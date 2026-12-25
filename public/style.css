@@ -326,6 +326,17 @@ input[type="color"] { width: 48px; height: 36px; padding: 2px; border: 1px solid
   box-shadow: 0 0 0 1px var(--beige-dark);
 }
 .entry:hover { background: var(--beige); }
+.entry-admin-only { opacity: 0.55; border-left-style: dashed; }
+
+.eye-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--red);
+  padding: 2px 4px;
+}
+.eye-btn:hover { color: var(--red-dark); }
+.eye-btn svg { vertical-align: middle; }
 .etitle {
   overflow: hidden;
   display: -webkit-box;

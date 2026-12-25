@@ -70,6 +70,9 @@
     <header class="entry-head">
       <span class="chip" id="modal-category"><span class="dot"></span><span id="modal-category-name"></span></span>
       <span class="muted" id="modal-meta"></span>
+      <button type="button" class="eye-btn" id="modal-visibility" hidden>
+        <%- include('partials/eye-icons', { adminOnly: false }) %>
+      </button>
     </header>
     <h2 class="entry-title" id="modal-title"></h2>
     <div class="entry-body rich" id="modal-body"></div>

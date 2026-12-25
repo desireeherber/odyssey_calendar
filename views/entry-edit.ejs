@@ -24,6 +24,11 @@
     <% } else { %>
       <p class="muted">This entry is shared for editing. Only the creator or an admin can change that setting.</p>
     <% } %>
+    <% if (user.is_admin) { %>
+      <div class="field">
+        <label class="checkbox"><input type="checkbox" name="admin_only" <%= entry.admin_only ? 'checked' : '' %>> Only visible to admins</label>
+      </div>
+    <% } %>
     <button class="btn primary" type="submit">Save changes</button>
   </form>
 </section>

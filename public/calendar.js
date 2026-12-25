@@ -11,6 +11,37 @@
   const actions = document.getElementById('modal-actions');
   const editLink = document.getElementById('modal-edit');
   const deleteForm = document.getElementById('modal-delete-form');
+  const visibilityBtn = document.getElementById('modal-visibility');
+  let currentEntry = null;
+
+  function setVisibilityState(adminOnly) {
+    visibilityBtn.querySelector('.eye-open').hidden = !!adminOnly;
+    visibilityBtn.querySelector('.eye-off').hidden = !adminOnly;
+    visibilityBtn.title = adminOnly
+      ? 'Only admins can see this entry - click to make it visible to everyone'
+      : 'Visible to everyone - click to hide it from non-admins';
+  }
+
+  if (visibilityBtn) {
+    visibilityBtn.addEventListener('click', function () {
+      if (!currentEntry) return;
+      const next = currentEntry.admin_only ? 0 : 1;
+      const token = document.querySelector('meta[name="csrf-token"]').content;
+      fetch('/entries/' + currentEntry.id + '/visibility', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Accept: 'application/json',
+        },
+        body: '_csrf=' + encodeURIComponent(token) + '&admin_only=' + next,
+      })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          currentEntry.admin_only = data.admin_only;
+          setVisibilityState(data.admin_only);
+        });
+    });
+  }
 
   function close() {
     overlay.hidden = true;
@@ -48,6 +79,11 @@
             deleteForm.action = '/entries/' + e.id + '/delete';
           } else {
             actions.hidden = true;
+          }
+          if (visibilityBtn) {
+            currentEntry = e.can_toggle_visibility ? e : null;
+            visibilityBtn.hidden = !e.can_toggle_visibility;
+            if (e.can_toggle_visibility) setVisibilityState(e.admin_only);
           }
           overlay.hidden = false;
         })

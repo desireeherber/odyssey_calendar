@@ -143,7 +143,7 @@ function urlFor(view, date) {
   return `/?view=${view}&year=${date.year}&month=${date.month}&day=${date.day}`;
 }
 
-function getEntriesBetween(startSerial, endSerial) {
+function getEntriesBetween(startSerial, endSerial, includeHidden) {
   return db.prepare(`
     SELECT e.*, c.name AS category_name, c.color AS category_color, u.username AS author,
       (e.year * 360 + (e.month - 1) * 30 + e.day) AS serial
@@ -151,13 +151,14 @@ function getEntriesBetween(startSerial, endSerial) {
     JOIN categories c ON c.id = e.category_id
     JOIN users u ON u.id = e.user_id
     WHERE (e.year * 360 + (e.month - 1) * 30 + e.day) BETWEEN ? AND ?
+      AND (e.admin_only = 0 OR ? = 1)
     ORDER BY serial, e.id
-  `).all(startSerial, endSerial);
+  `).all(startSerial, endSerial, includeHidden ? 1 : 0);
 }
 
-function buildMonth(year, month, monthNames, today) {
+function buildMonth(year, month, monthNames, today, includeHidden) {
   const start = toSerial(year, month, 1);
-  const entries = getEntriesBetween(start, start + DAYS_PER_MONTH - 1);
+  const entries = getEntriesBetween(start, start + DAYS_PER_MONTH - 1, includeHidden);
   const byDay = new Map();
   for (const entry of entries) {
     if (!byDay.has(entry.day)) byDay.set(entry.day, []);
@@ -232,6 +233,7 @@ app.get('/', (req, res) => {
   const anchor = { year, month, day };
   const monthNames = getMonthNames();
   const weekdayNames = getWeekdayNames();
+  const isAdmin = !!(req.session.user && req.session.user.is_admin);
   const categories = db.prepare('SELECT * FROM categories ORDER BY name').all();
 
   let prevUrl;
@@ -246,7 +248,8 @@ app.get('/', (req, res) => {
     const end = addDays(start, 6);
     const entries = getEntriesBetween(
       toSerial(start.year, start.month, start.day),
-      toSerial(end.year, end.month, end.day)
+      toSerial(end.year, end.month, end.day),
+      isAdmin
     );
     const bySerial = new Map();
     for (const entry of entries) {
@@ -279,7 +282,7 @@ app.get('/', (req, res) => {
     prevUrl = urlFor('week', addDays(start, -7));
     nextUrl = urlFor('week', addDays(start, 7));
   } else if (view === 'month') {
-    months = [buildMonth(year, month, monthNames, today)];
+    months = [buildMonth(year, month, monthNames, today, isAdmin)];
     heading = `${monthNames[month - 1]} ${year}`;
     prevUrl = urlFor('month', addMonths(anchor, -1));
     nextUrl = urlFor('month', addMonths(anchor, 1));
@@ -287,9 +290,9 @@ app.get('/', (req, res) => {
     const prevMonth = addMonths(anchor, -1);
     const nextMonth = addMonths(anchor, 1);
     months = [
-      buildMonth(prevMonth.year, prevMonth.month, monthNames, today),
-      buildMonth(year, month, monthNames, today),
-      buildMonth(nextMonth.year, nextMonth.month, monthNames, today),
+      buildMonth(prevMonth.year, prevMonth.month, monthNames, today, isAdmin),
+      buildMonth(year, month, monthNames, today, isAdmin),
+      buildMonth(nextMonth.year, nextMonth.month, monthNames, today, isAdmin),
     ];
     const first = months[0];
     const last = months[2];
@@ -325,14 +328,16 @@ app.get('/day', (req, res) => {
   const day = intIn(req.query.day, 1, DAYS_PER_MONTH);
   if (day === null) return res.redirect(`/?year=${year}&month=${month}`);
   const monthNames = getMonthNames();
+  const isAdmin = !!(req.session.user && req.session.user.is_admin);
   const entries = db.prepare(`
     SELECT e.*, c.name AS category_name, c.color AS category_color, u.username AS author
     FROM entries e
     JOIN categories c ON c.id = e.category_id
     JOIN users u ON u.id = e.user_id
     WHERE e.year = ? AND e.month = ? AND e.day = ?
+      AND (e.admin_only = 0 OR ? = 1)
     ORDER BY e.id
-  `).all(year, month, day);
+  `).all(year, month, day, isAdmin ? 1 : 0);
   const categories = db.prepare('SELECT * FROM categories ORDER BY name').all();
   res.render('day', {
     year,
@@ -365,15 +370,18 @@ function readEntryForm(body) {
     title,
     body: text,
     editableByAll: body.editable_by_all === 'on' ? 1 : 0,
+    adminOnly: body.admin_only === 'on' ? 1 : 0,
   };
 }
 
 app.post('/entries', requireAuth, (req, res) => {
   const data = readEntryForm(req.body);
   if (!data) return res.status(400).send('Invalid entry: date, category and a non-empty title are required.');
+  // Only admins can create admin-only entries; for everyone else the flag is ignored.
+  const adminOnly = req.session.user.is_admin ? data.adminOnly : 0;
   db.prepare(
-    'INSERT INTO entries (user_id, category_id, year, month, day, title, body, editable_by_all) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-  ).run(req.session.user.id, data.categoryId, data.year, data.month, data.day, data.title, data.body, data.editableByAll);
+    'INSERT INTO entries (user_id, category_id, year, month, day, title, body, editable_by_all, admin_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(req.session.user.id, data.categoryId, data.year, data.month, data.day, data.title, data.body, data.editableByAll, adminOnly);
   res.redirect(calendarUrl(data.year, data.month, data.day) + `&msg=${encodeURIComponent('Entry created.')}`);
 });
 
@@ -383,6 +391,10 @@ app.get('/entries/:id', (req, res) => {
   const entry = loadEntry(intIn(req.params.id, 1, 1000000000) || -1);
   if (!entry) return res.status(404).json({ error: 'Entry not found.' });
   const user = req.session.user || null;
+  // Admin-only entries are invisible to everyone else, including their existence.
+  if (entry.admin_only && (!user || !user.is_admin)) {
+    return res.status(404).json({ error: 'Entry not found.' });
+  }
   const monthNames = getMonthNames();
   const weekdayNames = getWeekdayNames();
   res.json({
@@ -393,14 +405,30 @@ app.get('/entries/:id', (req, res) => {
     category_color: entry.category_color,
     author: entry.author,
     date: `${weekdayNames[weekdayIndex(entry)]}, ${monthNames[entry.month - 1]} ${entry.day}, ${entry.year}`,
+    admin_only: !!entry.admin_only,
     can_edit: user ? canEditEntry(user, entry) : false,
     can_delete: user ? canDeleteEntry(user, entry) : false,
+    can_toggle_visibility: !!(user && user.is_admin),
   });
+});
+
+// Eye toggle: only admins can change whether an entry is admin-only.
+app.post('/entries/:id/visibility', requireAdmin, (req, res) => {
+  const id = intIn(req.params.id, 1, 1000000000) || -1;
+  const entry = loadEntry(id);
+  if (!entry) return res.status(404).send('Entry not found.');
+  const adminOnly = req.body.admin_only === '1' || req.body.admin_only === 'on' ? 1 : 0;
+  db.prepare('UPDATE entries SET admin_only = ? WHERE id = ?').run(adminOnly, id);
+  if (req.get('Accept') === 'application/json') {
+    return res.json({ id, admin_only: adminOnly });
+  }
+  res.redirect(req.get('Referer') || calendarUrl(entry.year, entry.month, entry.day));
 });
 
 app.get('/entries/:id/edit', requireAuth, (req, res) => {
   const entry = loadEntry(intIn(req.params.id, 1, 1000000000) || -1);
   if (!entry) return res.status(404).send('Entry not found.');
+  if (entry.admin_only && !req.session.user.is_admin) return res.status(404).send('Entry not found.');
   if (!canEditEntry(req.session.user, entry)) {
     return res.status(403).send('You can only edit your own entries or entries shared for editing.');
   }
@@ -418,6 +446,7 @@ app.post('/entries/:id/update', requireAuth, (req, res) => {
   const id = intIn(req.params.id, 1, 1000000000) || -1;
   const entry = loadEntry(id);
   if (!entry) return res.status(404).send('Entry not found.');
+  if (entry.admin_only && !req.session.user.is_admin) return res.status(404).send('Entry not found.');
   if (!canEditEntry(req.session.user, entry)) {
     return res.status(403).send('You can only edit your own entries or entries shared for editing.');
   }
@@ -426,10 +455,12 @@ app.post('/entries/:id/update', requireAuth, (req, res) => {
   // Only the creator and admins may change the sharing flag; other editors
   // keep the existing value even if they submit a different one.
   const editableByAll = canChangeSharing(req.session.user, entry) ? data.editableByAll : entry.editable_by_all;
+  // Only admins may change the admin-only visibility flag.
+  const adminOnly = req.session.user.is_admin ? data.adminOnly : entry.admin_only;
   db.prepare(
-    `UPDATE entries SET category_id = ?, year = ?, month = ?, day = ?, title = ?, body = ?, editable_by_all = ?,
+    `UPDATE entries SET category_id = ?, year = ?, month = ?, day = ?, title = ?, body = ?, editable_by_all = ?, admin_only = ?,
      updated_at = datetime('now') WHERE id = ?`
-  ).run(data.categoryId, data.year, data.month, data.day, data.title, data.body, editableByAll, id);
+  ).run(data.categoryId, data.year, data.month, data.day, data.title, data.body, editableByAll, adminOnly, id);
   res.redirect(calendarUrl(data.year, data.month, data.day) + `&msg=${encodeURIComponent('Entry updated.')}`);
 });
 
@@ -437,6 +468,7 @@ app.post('/entries/:id/delete', requireAuth, (req, res) => {
   const id = intIn(req.params.id, 1, 1000000000) || -1;
   const entry = loadEntry(id);
   if (!entry) return res.status(404).send('Entry not found.');
+  if (entry.admin_only && !req.session.user.is_admin) return res.status(404).send('Entry not found.');
   if (!canDeleteEntry(req.session.user, entry)) return res.status(403).send('You can only delete your own entries.');
   db.prepare('DELETE FROM entries WHERE id = ?').run(id);
   res.redirect(calendarUrl(entry.year, entry.month, entry.day) + `&msg=${encodeURIComponent('Entry deleted.')}`);
