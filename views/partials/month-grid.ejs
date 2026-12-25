@@ -1,5 +1,5 @@
 <section class="month-block">
-  <h2 class="month-title"><%= m.name %> <span class="year"><%= m.year %></span><% if (current) { %> <span class="current-badge">current</span><% } %></h2>
+  <h2 class="month-title"><%= m.name %> <span class="year"><%= m.year %></span> <span class="era" data-era="Dawn Age" aria-label="Dawn Age">DA</span><% if (current) { %> <span class="current-badge">current</span><% } %></h2>
   <div class="calendar-scroll">
     <div class="weekdays">
       <% weekdayNames.forEach((name, i) => { %>
